@@ -92,15 +92,6 @@ pnpm lint:rs        # clippy, warnings as errors
 
 The **Release ZLauncher** workflow (Actions, started by hand) builds every installer plus the signed update files and puts them into a draft release. They are published on [zsync.eu/zlauncher](https://zsync.eu/zlauncher/), and installed launchers update themselves from there.
 
-Before a release, raise the version (root `Cargo.toml`, `package.json`, `apps/desktop/package.json`, `tauri.conf.json`) and add its section to [CHANGELOG.md](CHANGELOG.md). That section becomes the release notes; its first paragraph is the update notice inside the launcher.
-
-It needs these repository secrets:
-
-| Secret | What it is |
-|---|---|
-| `TAURI_SIGNING_PRIVATE_KEY` | The updater signing key; its public half is in `tauri.conf.json`. |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key's password. |
-| `ZL_GITHUB_CLIENT_ID` | Optional: a GitHub OAuth app's client ID for "Sign in with GitHub". |
 
 ## License
 
