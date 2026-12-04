@@ -1,6 +1,6 @@
 {
   "name": "zlauncher",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "The ZSync launcher: browse, install, update and remove every zsync.eu tool.",
@@ -14,6 +14,7 @@
     "build": "pnpm --filter @zlauncher/desktop tauri build",
     "typecheck": "pnpm -r typecheck",
     "test": "cargo test --workspace",
+    "e2e": "pnpm --filter @zlauncher/desktop e2e",
     "lint:rs": "cargo clippy --workspace --all-targets -- -D warnings"
   },
   "pnpm": {

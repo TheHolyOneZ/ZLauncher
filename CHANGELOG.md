@@ -2,6 +2,22 @@
 
 Every ZLauncher release, newest first. The first paragraph of each version becomes the update notice inside the launcher; the whole section becomes the release notes.
 
+## [0.4.2] - 2026-12-04
+
+Esc takes you back from a tool's page, and the Back button now shows it. Closing a right-click menu with Esc no longer leaves the page too.
+
+### Changed
+
+- **Esc on the Back button.** Esc has always taken you back from a tool's page, but nothing said so. The Back button now shows an Esc key, like Ctrl K in the search box. (#4)
+
+### Fixed
+
+- Pressing Esc to close a right-click menu on a tool's page also closed the page. Now the first Esc closes only the menu, and the next one goes back. (#4)
+
+### Under the hood
+
+- The Esc behaviour is checked by a browser test (`pnpm e2e`).
+
 ## [0.4.1] - 2026-11-26
 
 Installs and updates now wait for each other, so updating several tools at once works on Arch, and desktop shortcuts stay off on Windows when you switch them off.
@@ -92,6 +108,7 @@ The first release.
 - Builds Tauri tools from their GitHub source, with a check of what your system needs first.
 - Updates itself with signed updates.
 
+[0.4.2]: https://github.com/TheHolyOneZ/ZLauncher/releases/tag/v0.4.2
 [0.4.1]: https://github.com/TheHolyOneZ/ZLauncher/releases/tag/v0.4.1
 [0.4.0]: https://github.com/TheHolyOneZ/ZLauncher/releases/tag/v0.4.0
 [0.3.0]: https://github.com/TheHolyOneZ/ZLauncher/releases/tag/v0.3.0

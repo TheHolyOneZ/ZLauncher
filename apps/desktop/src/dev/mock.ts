@@ -333,9 +333,9 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       const manual = st === "manual";
       return {
         state: manual ? "available" : st,
-        current: "0.4.0",
-        version: st === "latest" ? null : "0.4.1",
-        notes: "Installs and updates now wait for each other, so updating several tools at once works on Arch, and desktop shortcuts stay off on Windows when you switch them off.",
+        current: "0.4.1",
+        version: st === "latest" ? null : "0.4.2",
+        notes: "Esc takes you back from a tool's page, and the Back button now shows it. Closing a right-click menu with Esc no longer leaves the page too.",
         done: 31_000_000,
         total: 52_000_000,
         error: st === "error" ? "Could not reach zsync.eu." : null,

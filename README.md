@@ -73,6 +73,7 @@ pnpm dev            # run the launcher in development mode
 pnpm build          # build installers for this system
 pnpm typecheck      # TypeScript + the CSS rules check
 pnpm test           # Rust tests
+pnpm e2e            # UI tests in headless Chromium (npx playwright-core install chromium once)
 pnpm lint:rs        # clippy, warnings as errors
 ```
 

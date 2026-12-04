@@ -1,6 +1,6 @@
 {
   "name": "@zlauncher/desktop",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "ZLauncher's desktop app (Tauri v2 + React)",
   "license": "GPL-3.0-or-later",
   "private": true,
@@ -11,6 +11,7 @@
     "vite:dev": "vite",
     "vite:build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit && node scripts/check-css.mjs",
+    "e2e": "node --test \"e2e/*.test.mjs\"",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "1.65.1",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.3",
     "vite": "^6.0.7"

@@ -171,8 +171,9 @@ export function ProjectPage({
       </div>
 
       <div className="relative mx-auto flex max-w-[1160px] flex-col gap-8 px-8 py-6">
-        <button className="btn sm self-start" onClick={back} title="Back (Esc)">
+        <button className="btn sm self-start pr-1.5" onClick={back} aria-keyshortcuts="Escape">
           <Icon name="back" /> Back
+          <span className="kbd ml-1 !h-[18px]" aria-hidden>Esc</span>
         </button>
 
         <div className="grid items-start gap-8 lg:grid-cols-[1.4fr_1fr]">

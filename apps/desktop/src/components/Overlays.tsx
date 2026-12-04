@@ -118,7 +118,10 @@ function Menu({ m }: { m: NonNullable<State["menu"]> }) {
       if (!ref.current?.contains(e.target as Node)) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return close();
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        return close();
+      }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const k = live.indexOf(active);
