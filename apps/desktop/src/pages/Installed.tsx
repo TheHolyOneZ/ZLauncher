@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { api, ago, Job, Library, Project } from "../api";
+import { api, ago, Job, Library, Project, SELF_ID } from "../api";
 import { Action } from "../components/Action";
 import { Icon } from "../components/Icon";
 import { Media } from "../components/Media";
@@ -109,6 +109,12 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   );
 }
 
+async function updateAll(list: Project[]) {
+  const others = list.filter((p) => p.id !== SELF_ID);
+  await Promise.all(others.map((p) => api.install(p.id).catch(console.error)));
+  if (others.length < list.length) api.install(SELF_ID).catch(fail);
+}
+
 export function Installed({ lib, jobs, open }: { lib: Library; jobs: Record<string, Job>; open: (id: string) => void }) {
   const mine = lib.projects.filter((p) => p.installed);
   const updates = mine.filter((p) => p.installed!.present && p.installed!.update);
@@ -139,7 +145,7 @@ export function Installed({ lib, jobs, open }: { lib: Library; jobs: Record<stri
           <p className="text-[14px] text-ink-3">Everything from zsync on this computer.</p>
         </div>
         {runnable.length > 0 && (
-          <button className="btn upd lg" onClick={() => runnable.forEach((p) => api.install(p.id).catch(console.error))}>
+          <button className="btn upd lg" onClick={() => updateAll(runnable)}>
             <Icon name="up" /> Update all ({runnable.length})
           </button>
         )}

@@ -2,6 +2,26 @@
 
 Every ZLauncher release, newest first. The first paragraph of each version becomes the update notice inside the launcher; the whole section becomes the release notes.
 
+## [0.4.3] - 2026-12-06
+
+Updating ZLauncher itself now works the same from About, the title bar and its own card in the Library, on Arch too. Tools installed from the AUR count as installed, and Arch users can install the launcher as a pacman package.
+
+### New
+
+- **A pacman package for Arch.** The repository has a PKGBUILD in `packaging/aur` that installs ZLauncher as `zlauncher-bin`, made from the release `.deb`. The README has the three commands. If ZLauncher installed itself before as `z-launcher`, pacman offers to swap that package out. An AUR package is planned.
+
+### Fixed
+
+- **One way to update ZLauncher.** The Update button on ZLauncher's own card in the Library and Discover now does what About does: it updates the launcher and restarts it into the new version. Before, it installed the new version like any other tool and left the restart to you, and on Windows it ran the launcher's own setup while the launcher was still open. If other installs are running, the update waits for them and then restarts. Update all includes it the same way.
+- **Updates on Arch.** On Arch, About and the title bar said a new version was out but only offered the homepage, and "Update ZLauncher automatically" did nothing. The launcher now downloads the signed update itself, installs it as a pacman package the same way it installs tools, and restarts. A `zlauncher-bin` copy from the AUR or the PKGBUILD says to update it with your AUR helper or the new PKGBUILD instead.
+- **The right version on ZLauncher's card.** After an update from About, ZLauncher's card in the Library still showed the old version and offered the same update again. It now shows the version that is running.
+- **AUR packages count as installed.** A tool installed from the AUR as `name-bin`, `name-git` or `name-appimage` showed as not installed, and its Install button would have made a second package that clashes with it. It now shows as installed, with "installed outside the launcher (AUR)" on its page, and Open starts it. Your AUR helper keeps it up to date, so the launcher doesn't offer its own Update for it.
+- **Installed another way.** If you removed a tool the launcher had installed and then installed it some other way, its page kept saying "Removed outside the launcher". It now shows the copy you have, and Open starts that one.
+
+### Under the hood
+
+- The fixes are covered by unit tests (`detect.rs`, `app.rs`, `self_update.rs`).
+
 ## [0.4.2] - 2026-12-04
 
 Esc takes you back from a tool's page, and the Back button now shows it. Closing a right-click menu with Esc no longer leaves the page too.

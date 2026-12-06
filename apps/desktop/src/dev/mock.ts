@@ -330,7 +330,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       return null;
     case "self_update_status": {
       const st = new URLSearchParams(location.hash.slice(1)).get("selfupdate") ?? "latest";
-      const manual = st === "manual";
+      const aur = st === "aur";
+      const manual = st === "manual" || aur;
       return {
         state: manual ? "available" : st,
         current: "0.4.1",
@@ -340,7 +341,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         total: 52_000_000,
         error: st === "error" ? "Could not reach zsync.eu." : null,
         canInstall: !manual,
-        reason: manual ? "This copy came from a package your system doesn't install directly." : null,
+        reason: aur ? "This copy is the pacman package zlauncher-bin. Update it with your AUR helper, or with the new PKGBUILD from the homepage." : manual ? "This copy came from a package your system doesn't install directly." : null,
+        homepage: manual && !aur,
       };
     }
     case "github_status":

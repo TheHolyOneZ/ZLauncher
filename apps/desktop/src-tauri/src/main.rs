@@ -117,16 +117,13 @@ async fn launch(state: State<'_, Shared>, project_id: String) -> Res<()> {
 }
 
 fn launch_now(state: &Shared, project_id: &str) -> Res<()> {
+    let found = state.external.lock().unwrap().get(project_id).cloned();
     if let Some(i) = state.store.install(project_id).map_err(|e| e.to_string())? {
-        return zl_install::launch(&i.method, &i.handle).map_err(|e| e.message);
+        if found.is_none() || zl_install::is_present(&i.method, &i.handle) {
+            return zl_install::launch(&i.method, &i.handle).map_err(|e| e.message);
+        }
     }
-    let found = state
-        .external
-        .lock()
-        .unwrap()
-        .get(project_id)
-        .cloned()
-        .ok_or("Not installed.")?;
+    let found = found.ok_or("Not installed.")?;
     let title = state
         .project(project_id)
         .map(|p| p.title)

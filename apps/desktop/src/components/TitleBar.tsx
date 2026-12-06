@@ -89,14 +89,14 @@ export function TitleBar({
           className="mr-2 flex h-[26px] items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/10 px-2.5 text-[11.5px] font-medium text-cyan transition-colors hover:bg-cyan/20"
           title={update.state === "ready" && update.canInstall ? `ZLauncher ${update.version} is downloaded. Click to restart into it.` : `ZLauncher ${update.version} is out`}
           onClick={onUpdate}
-          disabled={update.state === "installing"}
+          disabled={update.state === "installing" || update.state === "waiting"}
         >
-          {update.state === "downloading" || update.state === "installing" ? (
+          {update.state === "downloading" || update.state === "installing" || update.state === "waiting" ? (
             <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-cyan/30 border-t-cyan" />
           ) : (
             <Icon name="up" className="!h-3 !w-3" />
           )}
-          {update.state === "installing"
+          {update.state === "installing" || update.state === "waiting"
             ? "Updating…"
             : update.state === "ready" && update.canInstall
               ? "Restart to update"

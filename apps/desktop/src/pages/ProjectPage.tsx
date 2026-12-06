@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, ago, Artifact, bytes, canPlayVideo, installable, Job, kindLabel, Library, Os, OS_LABEL, osesOf, Project } from "../api";
+import { api, ago, Artifact, bytes, canPlayVideo, installable, Job, kindLabel, Library, Os, OS_LABEL, osesOf, Project, SELF_ID } from "../api";
 import { Action } from "../components/Action";
 import Magnet from "../components/bits/Magnet/Magnet";
 import SplitText from "../components/bits/SplitText/SplitText";
@@ -18,7 +18,7 @@ import { fail, menu } from "../components/Overlays";
 import { projectMenu, uninstall } from "../components/projectMenu";
 
 function FileRow({ a, p, lib, busy }: { a: Artifact; p: Project; lib: Library; busy: boolean }) {
-  const canInstall = a.os === lib.host.os && installable(a.kind, lib.host.os);
+  const canInstall = a.os === lib.host.os && installable(a.kind, lib.host.os) && !(p.id === SELF_ID && p.installed?.present);
   const recommended = a.url === p.recommended;
   return (
     <div className={`flex items-center gap-3 rounded-xl px-3.5 py-3 transition-colors ${recommended ? "bg-hi ring-1 ring-cyan/30" : "hover:bg-bg-2"}`}>

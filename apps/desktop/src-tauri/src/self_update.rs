@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -16,6 +16,7 @@ pub struct View {
     pub error: Option<String>,
     pub can_install: bool,
     pub reason: Option<String>,
+    pub homepage: bool,
 }
 
 #[derive(Default)]
@@ -31,24 +32,67 @@ struct Inner {
     busy: bool,
 }
 
-fn installable() -> Result<(), String> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub enum Route {
+    Updater,
+    System,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Blocked {
+    pub reason: String,
+    pub homepage: bool,
+}
+
+fn manual(reason: &str) -> Blocked {
+    Blocked { reason: reason.into(), homepage: true }
+}
+
+pub fn route() -> Result<Route, Blocked> {
+    static ROUTE: OnceLock<Result<Route, Blocked>> = OnceLock::new();
+    ROUTE.get_or_init(find_route).clone()
+}
+
+fn find_route() -> Result<Route, Blocked> {
     if cfg!(debug_assertions) {
-        return Err("This is a development build.".into());
+        return Err(manual("This is a development build."));
     }
     #[cfg(target_os = "linux")]
     {
-        use tauri::utils::config::BundleType;
         let family = zl_install::host().linux_family.unwrap_or_default();
-        return match tauri::utils::platform::bundle_type() {
-            Some(BundleType::AppImage) => Ok(()),
-            Some(BundleType::Deb) if family == "debian" => Ok(()),
-            Some(BundleType::Rpm) if family == "fedora" || family == "suse" => Ok(()),
-            Some(BundleType::Deb) | Some(BundleType::Rpm) => Err("This copy came from a package your system doesn't install directly.".into()),
-            _ => Err("This copy wasn't installed from one of the launcher's own packages.".into()),
-        };
+        let exe = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from).or_else(|| std::env::current_exe().ok());
+        let owner = exe.and_then(|p| zl_install::detect::pacman_owner(&p));
+        return linux_route(tauri::utils::platform::bundle_type(), &family, owner.as_deref());
     }
     #[allow(unreachable_code)]
-    Ok(())
+    Ok(Route::Updater)
+}
+
+#[cfg(target_os = "linux")]
+fn linux_route(bundle: Option<tauri::utils::config::BundleType>, family: &str, owner: Option<&str>) -> Result<Route, Blocked> {
+    use tauri::utils::config::BundleType;
+    match (bundle, owner) {
+        (_, Some(p)) if zl_install::detect::is_aur_package(p) => Err(Blocked {
+            reason: format!("This copy is the pacman package {p}. Update it with your AUR helper, or with the new PKGBUILD from the homepage."),
+            homepage: false,
+        }),
+        (Some(BundleType::AppImage), _) => Ok(Route::Updater),
+        (Some(BundleType::Deb), _) if family == "debian" => Ok(Route::Updater),
+        (Some(BundleType::Rpm), _) if family == "fedora" || family == "suse" => Ok(Route::Updater),
+        (Some(BundleType::Deb), Some(_)) if family == "arch" => Ok(Route::System),
+        (Some(BundleType::Deb) | Some(BundleType::Rpm), _) => Err(manual("This copy came from a package your system doesn't install directly.")),
+        _ => Err(manual("This copy wasn't installed from one of the launcher's own packages.")),
+    }
+}
+
+fn describe(v: &mut View) {
+    let r = route();
+    v.can_install = r.is_ok();
+    (v.reason, v.homepage) = match r {
+        Ok(_) => (None, false),
+        Err(b) => (Some(b.reason), b.homepage),
+    };
 }
 
 fn publish(app: &AppHandle, f: impl FnOnce(&mut Inner)) {
@@ -72,9 +116,7 @@ pub fn view(app: &AppHandle) -> View {
         v.state = "idle";
     }
     v.current = app.package_info().version.to_string();
-    let ok = installable();
-    v.can_install = ok.is_ok();
-    v.reason = ok.err();
+    describe(&mut v);
     v
 }
 
@@ -88,9 +130,10 @@ pub async fn check(app: AppHandle, download: bool) {
         g.busy = true;
     }
     let current = app.package_info().version.to_string();
-    let ok = installable();
+    let ok = route();
     publish(&app, |g| {
-        g.view = View { state: "checking", current: current.clone(), can_install: ok.is_ok(), reason: ok.clone().err(), ..Default::default() };
+        g.view = View { state: "checking", current: current.clone(), ..Default::default() };
+        describe(&mut g.view);
     });
     let found = match app.updater() {
         Ok(u) => u.check().await.map_err(|e| e.to_string()),
@@ -180,7 +223,21 @@ async fn fetch(app: &AppHandle) -> Result<(), String> {
 }
 
 pub async fn install(app: AppHandle) -> Result<(), String> {
-    installable()?;
+    let route = route().map_err(|b| b.reason)?;
+    if matches!(app.state::<SelfUpdate>().inner.lock().unwrap().view.state, "waiting" | "installing") {
+        return Err("ZLauncher is already updating.".into());
+    }
+    if app.state::<SelfUpdate>().inner.lock().unwrap().update.is_none() {
+        check(app.clone(), false).await;
+        let g = app.state::<SelfUpdate>();
+        let g = g.inner.lock().unwrap();
+        if g.update.is_none() {
+            return Err(match (g.view.state, &g.view.error) {
+                ("error", Some(e)) => e.clone(),
+                _ => "No newer version of ZLauncher was found. Try again in a moment.".into(),
+            });
+        }
+    }
     let have = app.state::<SelfUpdate>().inner.lock().unwrap().bytes.is_some();
     if !have {
         fetch(&app).await?;
@@ -190,20 +247,51 @@ pub async fn install(app: AppHandle) -> Result<(), String> {
         let mut g = st.inner.lock().unwrap();
         (g.update.clone().ok_or("No update was found.")?, g.bytes.take().ok_or("The update isn't downloaded.")?)
     };
-    publish(&app, |g| g.view.state = "installing");
-    if let Some(s) = app.try_state::<crate::app::Shared>() {
+    let shared = app.try_state::<crate::app::Shared>().map(|s| s.inner().clone());
+    if let Some(s) = &shared {
+        if s.others_busy(crate::app::SELF_ID) {
+            publish(&app, |g| g.view.state = "waiting");
+            s.wait_for_other_jobs(crate::app::SELF_ID).await;
+        }
         s.flush_settings();
     }
-    let r = tauri::async_runtime::spawn_blocking(move || update.install(bytes)).await.map_err(|e| e.to_string())?;
+    publish(&app, |g| g.view.state = "installing");
+    let r = match (route, shared) {
+        (Route::Updater, _) => tauri::async_runtime::spawn_blocking(move || update.install(bytes))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r.map_err(|e| e.to_string())),
+        (Route::System, Some(s)) => crate::app::install_self(&app, &s, &update.version, update.download_url.as_str(), bytes).await,
+        (Route::System, None) => Err("The launcher isn't ready yet.".into()),
+    };
     match r {
         Ok(()) => app.restart(),
         Err(e) => {
-            let e = e.to_string();
             publish(&app, |g| {
                 g.view.state = "error";
                 g.view.error = Some(e.clone());
             });
             Err(e)
         }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use tauri::utils::config::BundleType;
+
+    #[test]
+    fn each_linux_copy_updates_the_way_it_was_installed() {
+        assert_eq!(linux_route(Some(BundleType::AppImage), "arch", None), Ok(Route::Updater));
+        assert_eq!(linux_route(Some(BundleType::Deb), "debian", Some("z-launcher")), Ok(Route::Updater));
+        assert_eq!(linux_route(Some(BundleType::Rpm), "fedora", None), Ok(Route::Updater));
+        assert_eq!(linux_route(Some(BundleType::Deb), "arch", Some("z-launcher")), Ok(Route::System));
+        let aur = linux_route(Some(BundleType::Deb), "arch", Some("zlauncher-bin")).unwrap_err();
+        assert!(!aur.homepage && aur.reason.contains("zlauncher-bin") && aur.reason.contains("AUR helper"), "{aur:?}");
+        assert!(!linux_route(Some(BundleType::AppImage), "arch", Some("zlauncher-appimage")).unwrap_err().homepage);
+        assert!(linux_route(Some(BundleType::Deb), "arch", None).unwrap_err().homepage);
+        assert!(linux_route(Some(BundleType::Deb), "fedora", Some("z-launcher")).unwrap_err().homepage);
+        assert!(linux_route(None, "arch", None).unwrap_err().homepage);
     }
 }

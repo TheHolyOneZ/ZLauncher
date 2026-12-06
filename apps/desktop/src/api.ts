@@ -198,7 +198,7 @@ export interface AssistantConversation { id: string; title: string; messages: As
 export interface AssistantReply { text: string; projectIds: string[]; artifactUrls: (string | null)[]; action: AssistantAction; parts: AssistantPart[]; model: string; elapsedMs: number; stopped: boolean; ttzDrafts: TtzDraft[] }
 
 export interface SelfUpdate {
-  state: "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "installing" | "error";
+  state: "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "waiting" | "installing" | "error";
   current: string;
   version: string | null;
   notes: string | null;
@@ -207,7 +207,10 @@ export interface SelfUpdate {
   error: string | null;
   canInstall: boolean;
   reason: string | null;
+  homepage: boolean;
 }
+
+export const SELF_ID = "zlauncher";
 
 export interface AdminStatus { supported: boolean; unlocked: boolean }
 

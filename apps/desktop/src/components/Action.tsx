@@ -1,4 +1,5 @@
-import { api, bytes, eta, installable, Job, Library, Project, rate } from "../api";
+import { useEffect, useState } from "react";
+import { api, bytes, eta, installable, Job, Library, Project, rate, SELF_ID, SelfUpdate } from "../api";
 import { isActive } from "../state";
 import { Icon } from "./Icon";
 import { fail } from "./Overlays";
@@ -46,6 +47,9 @@ export function Action({ p, lib, job, compact = false, big = false }: { p: Proje
 
   const rec = p.artifacts.find((a) => a.url === p.recommended);
   const inst = p.installed;
+  if (inst?.present && inst.update && p.id === SELF_ID) {
+    return <SelfUpdateButton to={inst.update} sm={sm} />;
+  }
   if (inst?.present && inst.update) {
     return (
       <button className={`btn upd ${sm}`} onClick={(e) => (stop(e), api.install(p.id))}>
@@ -80,4 +84,40 @@ export function Action({ p, lib, job, compact = false, big = false }: { p: Proje
       <Icon name="link" /> Website
     </button>
   ) : null;
+}
+
+function SelfUpdateButton({ to, sm }: { to: string; sm: string }) {
+  const [u, setU] = useState<SelfUpdate | null>(null);
+  useEffect(() => {
+    api.selfUpdateStatus().then(setU).catch(() => {});
+    const off = api.onSelfUpdate(setU);
+    return () => {
+      off.then((f) => f());
+    };
+  }, []);
+  const st = u?.state;
+  const working = st === "downloading" || st === "waiting" || st === "installing";
+  const label =
+    st === "downloading"
+      ? `Downloading ${u!.total ? Math.round((u!.done / u!.total) * 100) : 0}%`
+      : st === "waiting"
+        ? "After the other installs…"
+        : st === "installing"
+          ? "Updating…"
+          : st === "ready"
+            ? "Restart to update"
+            : `Update to ${to}`;
+  return (
+    <button
+      className={`btn upd ${sm}`}
+      disabled={working}
+      title="ZLauncher restarts into the new version"
+      onClick={(e) => {
+        e.stopPropagation();
+        api.selfUpdateInstall().catch(fail);
+      }}
+    >
+      <Icon name={working ? "refresh" : "up"} className={working ? "spin" : ""} /> {label}
+    </button>
+  );
 }

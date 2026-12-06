@@ -8,10 +8,11 @@ use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use zl_catalog::Project;
-use zl_crawler::{cmp_versions, Artifact, CrawlReport, Crawler, HttpFetcher, Os};
+use zl_crawler::{cmp_versions, Artifact, CrawlReport, Crawler, HttpFetcher, Os, Source};
 use zl_install::{installable, recommend, Host, LinuxFormat};
 use zl_store::{now, Install, Store};
 
+pub(crate) const SELF_ID: &str = "zlauncher";
 const SETTINGS_KEY: &str = "settings";
 const CATALOGUE_TTL: i64 = 10 * 60;
 
@@ -96,6 +97,17 @@ pub struct InstalledView {
     pub desktop_shortcut: bool,
     pub update: Option<String>,
     pub external: Option<String>,
+}
+
+pub(crate) fn pick_installed(
+    own: Option<InstalledView>,
+    found: impl FnOnce() -> Option<InstalledView>,
+) -> Option<InstalledView> {
+    match own {
+        Some(v) if !v.present => found().or(Some(v)),
+        None => found(),
+        own => own,
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -299,6 +311,30 @@ impl App {
             .unwrap_or_default()
     }
 
+    pub(crate) fn others_busy(&self, except: &str) -> bool {
+        self.jobs
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(id, j)| id != except && busy(&j.view.phase))
+    }
+
+    pub(crate) async fn wait_for_other_jobs(&self, except: &str) {
+        while self.others_busy(except) {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
+
+    fn has_self(&self) -> bool {
+        let own = self
+            .store
+            .install(SELF_ID)
+            .ok()
+            .flatten()
+            .is_some_and(|i| zl_install::is_present(&i.method, &i.handle));
+        own || self.external.lock().unwrap().contains_key(SELF_ID)
+    }
+
     pub(crate) fn project(&self, id: &str) -> Option<Project> {
         self.projects().into_iter().find(|p| p.id == id)
     }
@@ -349,30 +385,43 @@ impl App {
                         (Some(new), Some(have)) if cmp_versions(&new, have).is_gt() => Some(new),
                         _ => None,
                     };
-                let installed = installs
-                    .get(&project.id)
-                    .map(|i| InstalledView {
-                        version: i.version.clone(),
-                        method: i.method.clone(),
-                        filename: i.filename.clone(),
-                        installed_at: i.installed_at,
-                        present: zl_install::is_present(&i.method, &i.handle),
-                        desktop_shortcut: zl_install::has_desktop_shortcut(&i.method, &i.handle),
-                        update: newer(&i.version),
-                        external: None,
+                let own = installs.get(&project.id).map(|i| InstalledView {
+                    version: i.version.clone(),
+                    method: i.method.clone(),
+                    filename: i.filename.clone(),
+                    installed_at: i.installed_at,
+                    present: zl_install::is_present(&i.method, &i.handle),
+                    desktop_shortcut: zl_install::has_desktop_shortcut(&i.method, &i.handle),
+                    update: newer(&i.version),
+                    external: None,
+                });
+                let mut installed = pick_installed(own, || {
+                    external.get(&project.id).map(|e| InstalledView {
+                        version: e.version.clone(),
+                        method: "external".into(),
+                        filename: e.name.clone(),
+                        installed_at: 0,
+                        present: true,
+                        desktop_shortcut: false,
+                        update: if e.via == zl_install::detect::AUR {
+                            None
+                        } else {
+                            newer(&e.version)
+                        },
+                        external: Some(e.via.clone()),
                     })
-                    .or_else(|| {
-                        external.get(&project.id).map(|e| InstalledView {
-                            version: e.version.clone(),
-                            method: "external".into(),
-                            filename: e.name.clone(),
-                            installed_at: 0,
-                            present: true,
-                            desktop_shortcut: false,
-                            update: newer(&e.version),
-                            external: Some(e.via.clone()),
-                        })
-                    });
+                });
+                if project.id == SELF_ID {
+                    if let Some(v) = installed.as_mut().filter(|v| v.present) {
+                        if v.external.is_none() {
+                            v.version = Some(env!("CARGO_PKG_VERSION").to_string());
+                        }
+                        v.update = crate::self_update::route()
+                            .is_ok()
+                            .then(|| newer(&v.version))
+                            .flatten();
+                    }
+                }
                 ProjectView {
                     recommended: rec.map(|a| a.url.clone()),
                     project,
@@ -558,6 +607,11 @@ pub fn start_install(
     project_id: String,
     url: Option<String>,
 ) -> Result<(), String> {
+    if project_id == SELF_ID && url.is_none() && state.has_self() {
+        crate::self_update::route().map_err(|b| b.reason)?;
+        tauri::async_runtime::spawn(crate::self_update::install(app));
+        return Ok(());
+    }
     let project = state.project(&project_id).ok_or("Unknown project.")?;
     let report = state
         .report(&project_id)
@@ -736,7 +790,7 @@ async fn run_install(
     settings: &Settings,
 ) -> Result<Option<String>, JobErr> {
     let id = project.id.as_str();
-    let can_install = installable(artifact.kind, Os::current());
+    let can_install = installable(artifact.kind, Os::current()) && !(id == SELF_ID && state.has_self());
     let dir = if can_install {
         state.downloads.join(id)
     } else {
@@ -793,6 +847,86 @@ async fn run_install(
         let _ = std::fs::remove_dir(&dir);
     }
     Ok(None)
+}
+
+pub(crate) fn self_artifact(version: &str, url: &str, size: usize) -> Result<Artifact, String> {
+    let filename = url
+        .rsplit('/')
+        .next()
+        .filter(|f| !f.is_empty())
+        .ok_or("The update has no file name.")?;
+    let c = zl_crawler::classify(filename).ok_or("The update isn't a file the launcher can install.")?;
+    Ok(Artifact {
+        project_id: SELF_ID.to_string(),
+        url: url.to_string(),
+        filename: filename.to_string(),
+        os: c.os,
+        arch: c.arch,
+        kind: c.kind,
+        version: Some(version.to_string()),
+        size: Some(size as u64),
+        sha256: None,
+        source: Source::Manifest,
+    })
+}
+
+pub(crate) async fn install_self(
+    app: &AppHandle,
+    state: &Shared,
+    version: &str,
+    url: &str,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    let project = state
+        .project(SELF_ID)
+        .ok_or("ZLauncher isn't in the tool list yet. Refresh it and try again.")?;
+    let artifact = self_artifact(version, url, bytes.len())?;
+    let dir = state.downloads.join(SELF_ID);
+    let file = dir.join(&artifact.filename);
+    std::fs::create_dir_all(&dir)
+        .and_then(|_| std::fs::write(&file, &bytes))
+        .map_err(|e| format!("Couldn't save the update: {e}"))?;
+    let cancel = {
+        let mut jobs = state.jobs.lock().unwrap();
+        if jobs.get(SELF_ID).is_some_and(|j| busy(&j.view.phase)) {
+            return Err("Already working on ZLauncher.".into());
+        }
+        let job = Job::new(
+            SELF_ID,
+            "install",
+            &project.title,
+            &artifact.filename,
+            Phase::Installing,
+            artifact.size,
+        );
+        let cancel = job.cancel.clone();
+        jobs.insert(SELF_ID.to_string(), job);
+        cancel
+    };
+    let settings = state.settings();
+    let r = install_file(app, state, &project, &artifact, &file, &settings, cancel).await;
+    match &r {
+        Ok(()) => state.update_job(app, SELF_ID, |j| {
+            j.phase = Phase::Done;
+            j.step = None;
+        }),
+        Err((cancelled, e)) => state.update_job(app, SELF_ID, |j| {
+            j.phase = if *cancelled {
+                Phase::Cancelled
+            } else {
+                Phase::Failed
+            };
+            j.error = (!cancelled).then(|| e.message.clone());
+            j.hint = e.hint.clone();
+        }),
+    }
+    if settings.delete_after_install {
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir(&dir);
+    }
+    state.rescan().await;
+    let _ = app.emit("library", ());
+    r.map_err(|(_, e)| e.message)
 }
 
 pub(crate) type JobResult<T> = Result<T, JobErr>;
@@ -999,5 +1133,39 @@ mod tests {
         assert!(mirrors(&p, &setup(site, None)).is_empty(), "no checksum, nothing to prove a mix of sources");
         assert!(mirrors(&p, &setup(&m[0], Some("ab"))).is_empty(), "already on GitHub");
         assert!(mirrors(&zcashflow(serde_json::json!([])), &setup(site, Some("ab"))).is_empty(), "no repository");
+    }
+
+    fn view(present: bool, external: Option<&str>) -> InstalledView {
+        InstalledView {
+            version: Some("0.4.2".into()),
+            method: if external.is_some() { "external" } else { "converted" }.into(),
+            filename: "zlauncher".into(),
+            installed_at: 0,
+            present,
+            desktop_shortcut: false,
+            update: None,
+            external: external.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn the_update_file_becomes_an_artifact() {
+        let a = self_artifact("0.4.4", "https://zsync.eu/zlauncher/releases/ZLauncher_0.4.4_amd64.deb", 7_900_000).unwrap();
+        assert_eq!((a.project_id.as_str(), a.filename.as_str(), a.os, a.kind), (SELF_ID, "ZLauncher_0.4.4_amd64.deb", Os::Linux, zl_crawler::Kind::Deb));
+        assert_eq!((a.version.as_deref(), a.size), (Some("0.4.4"), Some(7_900_000)));
+        assert!(self_artifact("0.4.4", "https://zsync.eu/zlauncher/releases/", 1).is_err());
+        assert!(self_artifact("0.4.4", "https://zsync.eu/zlauncher/releases/ZLauncher_0.4.4_amd64.deb.sig", 1).is_err());
+    }
+
+    #[test]
+    fn a_found_install_replaces_a_record_that_is_gone() {
+        let aur = || Some(view(true, Some(zl_install::detect::AUR)));
+        let ext = |v: Option<InstalledView>| v.and_then(|v| v.external);
+        assert_eq!(ext(pick_installed(Some(view(false, None)), aur)).as_deref(), Some("AUR"));
+        assert_eq!(ext(pick_installed(Some(view(true, None)), aur)), None);
+        assert_eq!(ext(pick_installed(None, aur)).as_deref(), Some("AUR"));
+        let gone = pick_installed(Some(view(false, None)), || None).unwrap();
+        assert!(!gone.present && gone.external.is_none());
+        assert!(pick_installed(None, || None).is_none());
     }
 }

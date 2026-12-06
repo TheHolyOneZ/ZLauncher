@@ -52,27 +52,61 @@ fn run(program: &str, args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn system_packages() -> HashMap<String, (String, Option<String>, &'static str)> {
+type Index = HashMap<String, (String, Option<String>, &'static str)>;
+
+pub const AUR: &str = "AUR";
+
+#[cfg(target_os = "linux")]
+fn aur_base(name: &str) -> Option<&str> {
+    ["-bin", "-git", "-appimage"].iter().find_map(|s| name.strip_suffix(s)).filter(|b| !b.is_empty())
+}
+
+#[cfg(target_os = "linux")]
+pub fn is_aur_package(name: &str) -> bool {
+    aur_base(&name.to_lowercase()).is_some()
+}
+
+#[cfg(target_os = "linux")]
+pub fn pacman_owner(path: &std::path::Path) -> Option<String> {
+    run("pacman", &["-Qqo", &path.to_string_lossy()]).map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && !s.contains('\n'))
+}
+
+#[cfg(target_os = "linux")]
+fn index_packages(map: &mut Index, text: &str, via: &'static str, split: fn(&str) -> Option<(&str, &str)>) {
+    for line in text.lines() {
+        if let Some((n, v)) = split(line) {
+            let v = v.split('-').next().unwrap_or(v);
+            let v = v.rsplit(':').next().unwrap_or(v);
+            let key = n.to_lowercase();
+            if via == "pacman" {
+                if let Some(base) = aur_base(&key) {
+                    map.entry(base.to_string()).or_insert((n.to_string(), Some(v.to_string()), AUR));
+                }
+            }
+            let real = (n.to_string(), Some(v.to_string()), via);
+            map.entry(key)
+                .and_modify(|e| {
+                    if e.2 == AUR {
+                        *e = real.clone();
+                    }
+                })
+                .or_insert(real);
+        }
+    }
+}
+
+fn system_packages() -> Index {
     let mut map = HashMap::new();
     #[cfg(target_os = "linux")]
     {
-        let mut add = |text: String, via: &'static str, split: fn(&str) -> Option<(&str, &str)>| {
-            for line in text.lines() {
-                if let Some((n, v)) = split(line) {
-                    let v = v.split('-').next().unwrap_or(v);
-                    let v = v.rsplit(':').next().unwrap_or(v);
-                    map.entry(n.to_lowercase()).or_insert((n.to_string(), Some(v.to_string()), via));
-                }
-            }
-        };
         if let Some(t) = run("pacman", &["-Q"]) {
-            add(t, "pacman", |l| l.split_once(' '));
+            index_packages(&mut map, &t, "pacman", |l| l.split_once(' '));
         }
         if let Some(t) = run("dpkg-query", &["-W", "-f", "${Package}\t${Version}\n"]) {
-            add(t, "dpkg", |l| l.split_once('\t'));
+            index_packages(&mut map, &t, "dpkg", |l| l.split_once('\t'));
         }
         if let Some(t) = run("rpm", &["-qa", "--qf", "%{NAME}\t%{VERSION}\n"]) {
-            add(t, "rpm", |l| l.split_once('\t'));
+            index_packages(&mut map, &t, "rpm", |l| l.split_once('\t'));
         }
         if let Some(dir) = dirs::home_dir().map(|h| h.join("Applications")) {
             for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -118,7 +152,10 @@ fn system_packages() -> HashMap<String, (String, Option<String>, &'static str)> 
 }
 
 pub fn scan(products: &HashMap<String, Vec<String>>) -> HashMap<String, External> {
-    let installed = system_packages();
+    find(&system_packages(), products)
+}
+
+fn find(installed: &Index, products: &HashMap<String, Vec<String>>) -> HashMap<String, External> {
     let mut out = HashMap::new();
     for (id, names) in products {
         let found = names.iter().find_map(|product| {
@@ -232,5 +269,42 @@ mod tests {
         assert_eq!(product_of("ZEncrypt-0.1.0-1.x86_64.rpm"), "ZEncrypt");
         assert_eq!(product_of("ZIT-Suite_0.2.1_amd64.deb"), "ZIT-Suite");
         assert_eq!(product_of("Zyringe.AppImage"), "Zyringe");
+    }
+
+    #[cfg(target_os = "linux")]
+    fn pacman(text: &str) -> Index {
+        let mut map = HashMap::new();
+        index_packages(&mut map, text, "pacman", |l| l.split_once(' '));
+        map
+    }
+
+    #[cfg(target_os = "linux")]
+    fn products(list: &[(&str, &str)]) -> HashMap<String, Vec<String>> {
+        list.iter().map(|(id, p)| (id.to_string(), vec![p.to_string()])).collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn aur_packages_count_as_the_tool() {
+        let found = find(
+            &pacman("git 2.52.0-1\nz-draft-git r42.g1a2b3c-1\nzlauncher-bin 0.4.2-1\nzvault-appimage 1.0.0-2\n"),
+            &products(&[("zlauncher", "ZLauncher"), ("zdraft", "ZDraft"), ("zvault", "ZVault"), ("zgit", "ZGit")]),
+        );
+        let zl = &found["zlauncher"];
+        assert_eq!((zl.name.as_str(), zl.version.as_deref(), zl.via.as_str()), ("zlauncher-bin", Some("0.4.2"), AUR));
+        assert_eq!(found["zdraft"].name, "z-draft-git");
+        assert_eq!(found["zvault"].via, AUR);
+        assert!(!found.contains_key("zgit"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_real_package_wins_over_an_aur_one() {
+        for text in ["zlauncher 0.4.3-1\nzlauncher-bin 0.4.2-1\n", "zlauncher-bin 0.4.2-1\nzlauncher 0.4.3-1\n"] {
+            let found = find(&pacman(text), &products(&[("zlauncher", "ZLauncher")]));
+            assert_eq!((found["zlauncher"].name.as_str(), found["zlauncher"].via.as_str()), ("zlauncher", "pacman"), "{text}");
+        }
+        assert_eq!(aur_base("-bin"), None);
+        assert_eq!(aur_base("z-launcher"), None);
     }
 }

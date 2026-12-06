@@ -182,7 +182,7 @@ export default function App() {
       off.then((f) => f());
     };
   }, []);
-  const updateWaiting = !!selfUpdate?.version && ["available", "downloading", "ready", "installing"].includes(selfUpdate.state);
+  const updateWaiting = !!selfUpdate?.version && ["available", "downloading", "ready", "waiting", "installing"].includes(selfUpdate.state);
 
   const browseView = tab === "browse" && !openId;
   const browseScroll = useRef(0);

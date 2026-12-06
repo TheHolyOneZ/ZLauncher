@@ -25,9 +25,9 @@ Browse the whole [zsync.eu](https://zsync.eu/) catalogue, install any tool with 
   - Menu entries come with it, and a desktop shortcut only if you want one (on Windows also when the tool's own setup would add one anyway).
 - **Updates.** New versions show up in the Library with their release notes. You can update one tool or all of them, and get notifications. Installs and updates take turns, so the package manager is never asked to do two things at once.
 - **Checked downloads.** Downloads are resumable and checked against SHA-256 checksums before anything is installed.
-- **Finds existing installs.** Tools installed before by hand are found in the system's package database, registry or Applications folder.
+- **Finds existing installs.** Tools installed before by hand are found in the system's package database, registry or Applications folder. On Arch that includes AUR packages (`name-bin`, `name-git`, `name-appimage`), which are left to your AUR helper to update.
 - **Build from source.** Tauri tools can be cloned from GitHub and built locally, with a check of what the system needs first.
-- **Updates itself.** The launcher's own updates are downloaded in the background and installed on restart. They are signed, and the signature is checked first.
+- **Updates itself.** The launcher's own updates are downloaded in the background and installed on restart. They are signed, and the signature is checked first. The Update button on ZLauncher's own card does the same. On Arch the update is installed as a pacman package, like the tools, and a copy from the AUR is left to your AUR helper.
 
 <img src="docs/screenshots/tool.webp" alt="A tool's page in ZLauncher" width="900">
 

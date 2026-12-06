@@ -12,7 +12,7 @@ export const SOURCE = "https://github.com/TheHolyOneZ/ZLauncher";
 const inTauri = "__TAURI_INTERNALS__" in window;
 
 function useAppVersion(): string {
-  const [v, setV] = useState("0.4.2");
+  const [v, setV] = useState("0.4.3");
   useEffect(() => {
     if (inTauri) import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setV, () => {});
   }, []);
@@ -41,7 +41,7 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const st = u?.state ?? "idle";
-  const found = !!u?.version && ["available", "downloading", "ready", "installing"].includes(st);
+  const found = !!u?.version && ["available", "downloading", "ready", "waiting", "installing"].includes(st);
   const run = (f: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -62,7 +62,7 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
             {found
               ? st === "ready"
                 ? `ZLauncher ${u!.version} is ready to install`
-                : st === "installing"
+                : st === "installing" || st === "waiting"
                   ? `Installing ZLauncher ${u!.version}…`
                   : `ZLauncher ${u!.version} is out`
               : st === "checking"
@@ -76,8 +76,10 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
           <div className="mt-0.5 text-[13px] text-ink-3">
             {st === "downloading"
               ? `Downloading ${bytes(u!.done)}${u!.total ? ` of ${bytes(u!.total)}` : ""}`
+              : st === "waiting"
+                ? "Waiting for the other installs to finish, then the launcher restarts into the new version."
               : found && !u!.canInstall
-                ? `${u!.reason ?? ""} Get the new version from the homepage.`
+                ? `${u!.reason ?? ""}${u!.homepage ? " Get the new version from the homepage." : ""}`
                 : found
                   ? `You have ${u!.current}.${st === "ready" ? " The launcher restarts into the new version." : ""}`
                   : st === "error"
@@ -92,11 +94,13 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
           {(error || (found && u?.notes)) && <div className={`mt-2 text-[13px] ${error ? "text-bad" : "text-ink-2"}`}>{error ?? u!.notes}</div>}
         </div>
         {found && !u!.canInstall ? (
-          <button className="btn upd sm shrink-0" onClick={() => api.openUrl(HOMEPAGE)}>
-            <Icon name="download" /> Homepage
-          </button>
+          u!.homepage && (
+            <button className="btn upd sm shrink-0" onClick={() => api.openUrl(HOMEPAGE)}>
+              <Icon name="download" /> Homepage
+            </button>
+          )
         ) : found ? (
-          <button className="btn upd sm shrink-0" disabled={busy || st === "downloading" || st === "installing"} onClick={() => run(api.selfUpdateInstall)}>
+          <button className="btn upd sm shrink-0" disabled={busy || st === "downloading" || st === "installing" || st === "waiting"} onClick={() => run(api.selfUpdateInstall)}>
             <Icon name="refresh" className={st === "installing" ? "spin" : ""} /> {st === "ready" ? "Restart to update" : "Update now"}
           </button>
         ) : (
@@ -105,6 +109,7 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
           </button>
         )}
       </div>
+      {(!u || u.canInstall) && (
       <label className="flex cursor-pointer items-center gap-5 px-5 py-4">
         <div className="min-w-0 flex-1">
           <div className="text-[14.5px] font-semibold">Update ZLauncher automatically</div>
@@ -112,6 +117,7 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
         </div>
         <Toggle on={auto} onChange={setAuto} label="Update ZLauncher automatically" />
       </label>
+      )}
     </div>
   );
 }
