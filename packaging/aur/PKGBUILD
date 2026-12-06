@@ -1,0 +1,25 @@
+# Maintainer: TheHolyOneZ <zoryx020 at gmail dot com>
+pkgname=zlauncher-bin
+_pkgname=zlauncher
+pkgver=0.4.2
+pkgrel=1
+pkgdesc="Browse, install and update every ZSync tool"
+arch=('x86_64')
+url="https://zsync.eu/zlauncher/"
+license=('GPL-3.0-or-later')
+depends=('webkit2gtk-4.1' 'gtk3' 'gst-plugins-good' 'gst-libav')
+optdepends=('base-devel: install tools that only ship as .deb/.rpm'
+            'polkit: install packages without a terminal sudo prompt')
+provides=("$_pkgname")
+conflicts=("$_pkgname" 'z-launcher')
+options=('!strip' '!debug')
+source=("https://github.com/TheHolyOneZ/ZLauncher/releases/download/v$pkgver/ZLauncher_${pkgver}_amd64.deb")
+sha256sums=('ccec84dcf54de6dc5028492eca0be09bb269ec98f8423ed9121696e74bc77c41')
+
+package() {
+  bsdtar -xf data.tar.gz -C "$pkgdir"
+  local icons="$pkgdir/usr/share/icons/hicolor"
+  if [[ -d "$icons/256x256@2" ]]; then
+    mv "$icons/256x256@2" "$icons/256x256"
+  fi
+}

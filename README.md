@@ -63,6 +63,16 @@ The launcher has a direct line to the developer built in: [TalkToZ](https://zsyn
 
 Download it from **[zsync.eu/zlauncher](https://zsync.eu/zlauncher/#download)**: an `.exe` or `.msi` for Windows, an AppImage, `.deb` or `.rpm` for Linux, a `.dmg` for macOS (Apple Silicon or Intel).
 
+On **Arch Linux** and derivatives, install it as a pacman package with the [PKGBUILD](packaging/aur/PKGBUILD) in this repo:
+
+```bash
+mkdir zlauncher && cd zlauncher
+curl -LO https://raw.githubusercontent.com/TheHolyOneZ/ZLauncher/main/packaging/aur/PKGBUILD
+makepkg -si
+```
+
+An AUR package (`zlauncher-bin`) is coming.
+
 ## Building
 
 You need Node 20+, pnpm, stable Rust and [Tauri's system dependencies](https://v2.tauri.app/start/prerequisites/). On Linux the promo videos also need the GStreamer plugins (`gst-plugins-good`, `gst-libav`).
