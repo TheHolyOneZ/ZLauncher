@@ -99,6 +99,16 @@ pub struct InstalledView {
     pub external: Option<String>,
 }
 
+pub(crate) fn runs_this_copy(v: &InstalledView, appimage: Option<&std::ffi::OsStr>) -> bool {
+    match v.external.as_deref() {
+        None => true,
+        Some("appimage") => appimage
+            .and_then(|p| std::path::Path::new(p).file_name())
+            .is_some_and(|f| f == v.filename.as_str()),
+        Some(_) => false,
+    }
+}
+
 pub(crate) fn pick_installed(
     own: Option<InstalledView>,
     found: impl FnOnce() -> Option<InstalledView>,
@@ -413,7 +423,8 @@ impl App {
                 });
                 if project.id == SELF_ID {
                     if let Some(v) = installed.as_mut().filter(|v| v.present) {
-                        if v.external.is_none() {
+                        let appimage = std::env::var_os("APPIMAGE");
+                        if runs_this_copy(v, appimage.as_deref()) {
                             v.version = Some(env!("CARGO_PKG_VERSION").to_string());
                         }
                         v.update = crate::self_update::route()
@@ -1155,6 +1166,18 @@ mod tests {
         assert_eq!((a.version.as_deref(), a.size), (Some("0.4.4"), Some(7_900_000)));
         assert!(self_artifact("0.4.4", "https://zsync.eu/zlauncher/releases/", 1).is_err());
         assert!(self_artifact("0.4.4", "https://zsync.eu/zlauncher/releases/ZLauncher_0.4.4_amd64.deb.sig", 1).is_err());
+    }
+
+    #[test]
+    fn the_running_appimage_shows_its_own_version() {
+        let mut found = view(true, Some("appimage"));
+        found.filename = "ZLauncher_0.4.2_amd64.AppImage".into();
+        let running = std::ffi::OsStr::new("/home/z/Applications/ZLauncher_0.4.2_amd64.AppImage");
+        assert!(runs_this_copy(&found, Some(running)));
+        assert!(!runs_this_copy(&found, Some(std::ffi::OsStr::new("/tmp/Other.AppImage"))));
+        assert!(!runs_this_copy(&found, None));
+        assert!(runs_this_copy(&view(true, None), None));
+        assert!(!runs_this_copy(&view(true, Some("AUR")), Some(running)));
     }
 
     #[test]

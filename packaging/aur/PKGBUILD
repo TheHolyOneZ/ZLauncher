@@ -1,7 +1,7 @@
 # Maintainer: TheHolyOneZ <zoryx020 at gmail dot com>
 pkgname=zlauncher-bin
 _pkgname=zlauncher
-pkgver=0.4.2
+pkgver=0.4.3
 pkgrel=1
 pkgdesc="Browse, install and update every ZSync tool"
 arch=('x86_64')
@@ -14,7 +14,7 @@ provides=("$_pkgname")
 conflicts=("$_pkgname" 'z-launcher')
 options=('!strip' '!debug')
 source=("https://github.com/TheHolyOneZ/ZLauncher/releases/download/v$pkgver/ZLauncher_${pkgver}_amd64.deb")
-sha256sums=('ccec84dcf54de6dc5028492eca0be09bb269ec98f8423ed9121696e74bc77c41')
+sha256sums=('5c9cbe31cde4c5f36fa8859e63468fc5a8d139aa6383ee776c0a00faeb486aea')
 
 package() {
   bsdtar -xf data.tar.gz -C "$pkgdir"

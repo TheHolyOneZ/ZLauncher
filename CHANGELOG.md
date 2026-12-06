@@ -2,6 +2,18 @@
 
 Every ZLauncher release, newest first. The first paragraph of each version becomes the update notice inside the launcher; the whole section becomes the release notes.
 
+## [0.4.4] - 2026-12-06
+
+ZLauncher's own card shows the right version after the launcher updated itself as an AppImage.
+
+### Fixed
+
+- **ZLauncher's card after an AppImage update.** The update keeps the AppImage's file name, and the Library read the version from that name, so after updating itself ZLauncher's card still offered the update it had just installed. The card now shows the version that is running.
+
+### Under the hood
+
+- Covered by a unit test (`app.rs`). Found by updating a test copy from 0.4.2 to the real 0.4.3 from zsync.eu.
+
 ## [0.4.3] - 2026-12-06
 
 Updating ZLauncher itself now works the same from About, the title bar and its own card in the Library, on Arch too. Tools installed from the AUR count as installed, and Arch users can install the launcher as a pacman package.
