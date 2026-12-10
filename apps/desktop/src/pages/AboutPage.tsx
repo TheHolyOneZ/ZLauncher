@@ -12,7 +12,7 @@ export const SOURCE = "https://github.com/TheHolyOneZ/ZLauncher";
 const inTauri = "__TAURI_INTERNALS__" in window;
 
 function useAppVersion(): string {
-  const [v, setV] = useState("0.4.4");
+  const [v, setV] = useState("0.4.5");
   useEffect(() => {
     if (inTauri) import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setV, () => {});
   }, []);
@@ -50,11 +50,12 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
       .finally(() => setBusy(false));
   };
   const pct = u?.total ? Math.round((u.done / u.total) * 100) : 0;
+  const shown = error && !(st === "error" && error === u?.error) ? error : null;
 
   return (
     <div className={`card divide-y divide-line overflow-hidden ${found ? "border-cyan/30" : ""}`}>
       <div className={`flex items-center gap-4 p-5 ${found ? "bg-[color-mix(in_srgb,var(--cyan)_6%,var(--card))]" : ""}`}>
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${found ? "bg-cyan/15 text-cyan" : "bg-ok/12 text-ok"}`}>
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${found ? "bg-cyan/15 text-cyan" : st === "error" ? "bg-bad/12 text-bad" : "bg-ok/12 text-ok"}`}>
           <Icon name={found ? "up" : st === "error" ? "warn" : "check"} className={st === "checking" ? "spin" : ""} />
         </span>
         <div className="min-w-0 flex-1">
@@ -69,7 +70,7 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
                 ? "Looking for updates…"
                 : st === "error"
                   ? u?.version
-                    ? `ZLauncher ${u.version} couldn't be downloaded`
+                    ? `ZLauncher ${u.version} couldn't be ${u.failed === "install" ? "installed" : "downloaded"}`
                     : "Couldn't look for updates"
                   : "You have the newest version"}
           </div>
@@ -91,7 +92,7 @@ function UpdateCard({ u, auto, setAuto }: { u: SelfUpdate | null; auto: boolean;
               <i style={{ width: `${pct}%` }} />
             </div>
           )}
-          {(error || (found && u?.notes)) && <div className={`mt-2 text-[13px] ${error ? "text-bad" : "text-ink-2"}`}>{error ?? u!.notes}</div>}
+          {(shown || (found && u?.notes)) && <div className={`mt-2 text-[13px] ${shown ? "text-bad" : "text-ink-2"}`}>{shown ?? u!.notes}</div>}
         </div>
         {found && !u!.canInstall ? (
           u!.homepage && (

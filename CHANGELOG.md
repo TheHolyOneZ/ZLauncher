@@ -2,6 +2,20 @@
 
 Every ZLauncher release, newest first. The first paragraph of each version becomes the update notice inside the launcher; the whole section becomes the release notes.
 
+## [0.4.5] - 2026-12-10
+
+On macOS, updating tools like ZCashflow and ZSortMail works again, and the launcher tells you when it has to be moved to Applications before it can update itself.
+
+### Fixed
+
+- **Tool updates on macOS.** Some tools ship a disk image with a licence agreement (ZCashflow, ZSortMail, ZIssueSweep, ZFileTimeMachine). The launcher couldn't answer it, so installing or updating them stopped with "hdiutil: attach canceled". It now opens a plain copy of the disk image instead. (#6)
+- **Updating ZLauncher on macOS.** If ZLauncher was opened straight from the download instead of from Applications, macOS runs it from a read-only folder, and the update failed with "Read-only file system (os error 30)". About now says to drag ZLauncher into Applications and open it from there, instead of trying and failing. (#6)
+- When ZLauncher's own update fails while installing, About now says "couldn't be installed" instead of "couldn't be downloaded", shows the error once instead of twice, and shows the warning in red. (#6)
+
+### Under the hood
+
+- Covered by unit tests (`dmg.rs`, `self_update.rs`). Not tested on a Mac: both parts were checked by compiling them for macOS.
+
 ## [0.4.4] - 2026-12-06
 
 ZLauncher's own card shows the right version after the launcher updated itself as an AppImage.

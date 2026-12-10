@@ -71,16 +71,20 @@ pub async fn install(req: Request<'_>, events: Events, _cancel: Arc<AtomicBool>)
         let app = if kind == Kind::Dmg {
             step(&events, "Opening the disk image");
             let mount = scratch("dmg");
+            let work = scratch("dmg-copy");
             std::fs::create_dir_all(&mount)?;
+            std::fs::create_dir_all(&work)?;
             let m = mount.to_string_lossy().to_string();
-            run("/usr/bin/hdiutil", &["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", &m, &file.to_string_lossy()])?;
-            let result = (|| {
-                let src = find_app(&mount).ok_or_else(|| Error::new("The disk image contains no app."))?;
-                step(&events, format!("Copying to {}", target.display()));
-                copy_app(&src, &target)
-            })();
-            let _ = run("/usr/bin/hdiutil", &["detach", "-force", &m]);
+            let result = crate::dmg::attach(&mut |args| run("/usr/bin/hdiutil", args), &file, &m, &work).and_then(|()| {
+                let copied = find_app(&mount).ok_or_else(|| Error::new("The disk image contains no app.")).and_then(|src| {
+                    step(&events, format!("Copying to {}", target.display()));
+                    copy_app(&src, &target)
+                });
+                let _ = run("/usr/bin/hdiutil", &["detach", "-force", &m]);
+                copied
+            });
             let _ = std::fs::remove_dir(&mount);
+            let _ = std::fs::remove_dir_all(&work);
             result?
         } else {
             step(&events, "Unpacking the app");

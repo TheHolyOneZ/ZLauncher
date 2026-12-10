@@ -63,6 +63,8 @@ The launcher has a direct line to the developer built in: [TalkToZ](https://zsyn
 
 Download it from **[zsync.eu/zlauncher](https://zsync.eu/zlauncher/#download)**: an `.exe` or `.msi` for Windows, an AppImage, `.deb` or `.rpm` for Linux, a `.dmg` for macOS (Apple Silicon or Intel).
 
+On **macOS**, drag ZLauncher from the disk image into Applications before you open it. Opened from anywhere else, macOS runs it from a read-only copy and it can't update itself. It isn't notarized by Apple yet, so the first time choose **Open Anyway** in System Settings → Privacy & Security.
+
 On **Arch Linux** and derivatives, install it as a pacman package with the [PKGBUILD](packaging/aur/PKGBUILD) in this repo:
 
 ```bash
@@ -83,7 +85,6 @@ pnpm dev            # run the launcher in development mode
 pnpm build          # build installers for this system
 pnpm typecheck      # TypeScript + the CSS rules check
 pnpm test           # Rust tests
-pnpm e2e            # UI tests in headless Chromium (npx playwright-core install chromium once)
 pnpm lint:rs        # clippy, warnings as errors
 ```
 

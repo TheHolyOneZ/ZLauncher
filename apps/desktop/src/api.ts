@@ -205,6 +205,7 @@ export interface SelfUpdate {
   done: number;
   total: number | null;
   error: string | null;
+  failed: "download" | "install" | null;
   canInstall: boolean;
   reason: string | null;
   homepage: boolean;

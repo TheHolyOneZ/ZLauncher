@@ -329,9 +329,12 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       adminUnlocked = false;
       return null;
     case "self_update_status": {
-      const st = new URLSearchParams(location.hash.slice(1)).get("selfupdate") ?? "latest";
-      const aur = st === "aur";
-      const manual = st === "manual" || aur;
+      const want = new URLSearchParams(location.hash.slice(1)).get("selfupdate") ?? "latest";
+      const aur = want === "aur";
+      const mac = want === "mac";
+      const installFailed = want === "installfail";
+      const st = installFailed ? "error" : want;
+      const manual = want === "manual" || aur || mac;
       return {
         state: manual ? "available" : st,
         current: "0.4.1",
@@ -339,10 +342,17 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         notes: "Esc takes you back from a tool's page, and the Back button now shows it. Closing a right-click menu with Esc no longer leaves the page too.",
         done: 31_000_000,
         total: 52_000_000,
-        error: st === "error" ? "Could not reach zsync.eu." : null,
+        error: installFailed ? "Permission denied (os error 13)" : st === "error" ? "Could not reach zsync.eu." : null,
+        failed: installFailed ? "install" : st === "error" ? "download" : null,
         canInstall: !manual,
-        reason: aur ? "This copy is the pacman package zlauncher-bin. Update it with your AUR helper, or with the new PKGBUILD from the homepage." : manual ? "This copy came from a package your system doesn't install directly." : null,
-        homepage: manual && !aur,
+        reason: aur
+          ? "This copy is the pacman package zlauncher-bin. Update it with your AUR helper, or with the new PKGBUILD from the homepage."
+          : mac
+            ? "macOS runs this copy from a read-only place, so it can't replace itself. Quit ZLauncher, drag it into Applications in Finder and open it from there."
+            : manual
+              ? "This copy came from a package your system doesn't install directly."
+              : null,
+        homepage: manual && !aur && !mac,
       };
     }
     case "github_status":

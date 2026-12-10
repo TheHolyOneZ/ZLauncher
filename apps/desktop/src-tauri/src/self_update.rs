@@ -14,6 +14,7 @@ pub struct View {
     pub done: u64,
     pub total: Option<u64>,
     pub error: Option<String>,
+    pub failed: Option<&'static str>,
     pub can_install: bool,
     pub reason: Option<String>,
     pub homepage: bool,
@@ -65,7 +66,31 @@ fn find_route() -> Result<Route, Blocked> {
         let owner = exe.and_then(|p| zl_install::detect::pacman_owner(&p));
         return linux_route(tauri::utils::platform::bundle_type(), &family, owner.as_deref());
     }
+    #[cfg(target_os = "macos")]
+    {
+        let exe = std::env::current_exe().unwrap_or_default();
+        let bundle = exe.ancestors().nth(3).unwrap_or(exe.as_path());
+        let read_only = bundle.parent().is_some_and(|dir| {
+            let probe = dir.join(format!(".zlauncher-update-test-{}", std::process::id()));
+            match std::fs::create_dir(&probe) {
+                Ok(()) => std::fs::remove_dir(&probe).is_err(),
+                Err(e) => e.raw_os_error() == Some(30),
+            }
+        });
+        return macos_route(bundle, read_only);
+    }
     #[allow(unreachable_code)]
+    Ok(Route::Updater)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn macos_route(bundle: &std::path::Path, read_only: bool) -> Result<Route, Blocked> {
+    if read_only || bundle.components().any(|c| c.as_os_str() == "AppTranslocation") {
+        return Err(Blocked {
+            reason: "macOS runs this copy from a read-only place, so it can't replace itself. Quit ZLauncher, drag it into Applications in Finder and open it from there.".into(),
+            homepage: false,
+        });
+    }
     Ok(Route::Updater)
 }
 
@@ -215,6 +240,7 @@ async fn fetch(app: &AppHandle) -> Result<(), String> {
             publish(app, |g| {
                 g.view.state = "error";
                 g.view.error = Some(e.clone());
+                g.view.failed = Some("download");
                 g.busy = false;
             });
             Err(e)
@@ -270,19 +296,21 @@ pub async fn install(app: AppHandle) -> Result<(), String> {
             publish(&app, |g| {
                 g.view.state = "error";
                 g.view.error = Some(e.clone());
+                g.view.failed = Some("install");
             });
             Err(e)
         }
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use tauri::utils::config::BundleType;
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn each_linux_copy_updates_the_way_it_was_installed() {
+        use tauri::utils::config::BundleType;
         assert_eq!(linux_route(Some(BundleType::AppImage), "arch", None), Ok(Route::Updater));
         assert_eq!(linux_route(Some(BundleType::Deb), "debian", Some("z-launcher")), Ok(Route::Updater));
         assert_eq!(linux_route(Some(BundleType::Rpm), "fedora", None), Ok(Route::Updater));
@@ -293,5 +321,15 @@ mod tests {
         assert!(linux_route(Some(BundleType::Deb), "arch", None).unwrap_err().homepage);
         assert!(linux_route(Some(BundleType::Deb), "fedora", Some("z-launcher")).unwrap_err().homepage);
         assert!(linux_route(None, "arch", None).unwrap_err().homepage);
+    }
+
+    #[test]
+    fn a_mac_copy_outside_applications_asks_to_be_moved() {
+        use std::path::Path;
+        assert_eq!(macos_route(Path::new("/Applications/ZLauncher.app"), false), Ok(Route::Updater));
+        assert_eq!(macos_route(Path::new("/Users/z/Applications/ZLauncher.app"), false), Ok(Route::Updater));
+        let moved = macos_route(Path::new("/private/var/folders/pq/x/T/AppTranslocation/C5AE9FD5/d/ZLauncher.app"), false).unwrap_err();
+        assert!(!moved.homepage && moved.reason.contains("drag it into Applications"), "{moved:?}");
+        assert!(macos_route(Path::new("/Volumes/ZLauncher/ZLauncher.app"), true).is_err());
     }
 }

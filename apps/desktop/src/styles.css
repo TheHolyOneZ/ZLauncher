@@ -276,7 +276,7 @@
   .assistant-send .i { width: 15px; height: 15px; stroke-width: 2.3; }
   .assistant-send.stop { background: var(--ink); color: var(--bg); }
   .assistant-send.stop .i { width: 10px; height: 10px; fill: currentColor; }
-  
+
   .ttz-status { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--ink-3); }
   .ttz-status.open { background: var(--cyan); }
   .ttz-status.in_progress { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
@@ -432,7 +432,6 @@
   :root[data-fx="off"] .tool::before { display: none; }
   .tool .split-char, .hero-title .split-char { will-change: transform; }
 
-
   .stat-num { font-variant-numeric: tabular-nums; }
 
   .block-row { position: relative; display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 12px 0 6px; border: 1px solid var(--line); border-radius: 12px;
@@ -457,4 +456,3 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
-
