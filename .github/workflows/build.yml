@@ -2,6 +2,16 @@ name: Release ZLauncher (Windows + Linux + macOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS runner (both Mac builds run on it, pick another one if it sits in the queue)
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26
+          - macos-latest
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -131,15 +141,17 @@ jobs:
   build-macos:
     name: macOS (${{ matrix.arch }})
     needs: check-secrets
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: aarch64-apple-darwin
             arch: aarch64
+            cpu: arm64
           - target: x86_64-apple-darwin
             arch: x64
+            cpu: x86_64
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -150,17 +162,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          echo "XCODE_VERSION=$(xcodebuild -version | head -1 | tr -cd '[:alnum:].')" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-          key: macos-${{ matrix.arch }}
+          key: macos-${{ matrix.arch }}-${{ env.XCODE_VERSION }}
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Rust tests
-        if: matrix.target == 'aarch64-apple-darwin'
-        run: cargo test --workspace --locked
+      - name: Rust tests (on the runner's own processor)
+        run: |
+          if [ "$(uname -m)" = "${{ matrix.cpu }}" ]; then
+            cargo test --workspace --locked
+          else
+            echo "Built for ${{ matrix.cpu }} on a $(uname -m) runner, so the tests run in the other Mac job."
+          fi
 
       - name: Build .dmg and update archive (signed for the updater)
         env:
