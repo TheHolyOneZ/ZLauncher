@@ -1,12 +1,13 @@
-import { useState } from "react";
-import { api, bytes, eta, Job, Library, rate } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { api, bytes, eta, Job, rate } from "../api";
 import { Progress } from "../components/Action";
 import { Icon } from "../components/Icon";
-import { Media } from "../components/Media";
+import { Obj } from "../components/Obj";
+import { StageSlot } from "../components/stage/StageSlot";
 import { SpeedGraph } from "../components/SpeedGraph";
 import { isActive, SpeedHistory } from "../state";
 import { fail, menu, MenuItem } from "../components/Overlays";
-import { copyText } from "../components/projectMenu";
+import { copy } from "../components/projectMenu";
 
 const PHASE: Record<Job["phase"], string> = {
   queued: "Waiting",
@@ -19,113 +20,123 @@ const PHASE: Record<Job["phase"], string> = {
   cancelled: "Stopped",
 };
 
-function Stat({ label, value, big = false }: { label: string; value: string; big?: boolean }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] font-semibold tracking-[.12em] text-ink-3 uppercase">{label}</span>
-      <span className={`font-head font-semibold text-ink tabular-nums ${big ? "text-[34px] leading-none tracking-tight" : "text-[17px]"}`}>{value}</span>
+    <div className="flex min-w-0 flex-col">
+      <dt className="text-[12px] text-ink-3">{label}</dt>
+      <dd className="m-0 truncate text-[15px] font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
 
 function LogView({ lines }: { lines: string[] }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lines.length]);
   return (
-    <pre className="selectable scroll max-h-56 overflow-x-auto rounded-xl bg-bg-2 p-3 font-mono text-[11.5px] leading-[1.6] text-ink-2">
+    <pre ref={ref} className="well selectable scroll max-h-56 overflow-x-auto p-3 font-mono text-[11.5px] leading-[1.6] text-ink-2">
       {lines.slice(-200).join("\n")}
     </pre>
   );
 }
 
-function Current({ j, lib, history }: { j: Job; lib: Library; history?: SpeedHistory }) {
+function Current({ j, history, open }: { j: Job; history?: SpeedHistory; open: (id: string) => void }) {
   const [log, setLog] = useState(false);
-  const p = lib.projects.find((x) => x.id === j.projectId);
   const downloading = j.phase === "downloading";
-  const pct = j.total ? Math.min(100, (j.done / j.total) * 100) : 0;
+  const known = downloading && !!j.total;
+  const part = known ? Math.min(1, j.done / j.total!) : 0;
   const left = downloading ? eta(j.done, j.total, j.speed, false) : null;
   return (
-    <section className="card relative overflow-hidden p-6">
-      <div className="glow -top-36 -left-36 h-[26rem] w-[26rem] [--glow:color-mix(in_srgb,var(--cyan)_14%,transparent)]" />
-      <div className="relative flex items-start gap-5">
-        {p && (
-          <div className="w-44 shrink-0 overflow-hidden rounded-xl border border-line">
-            <Media p={p} className="aspect-video" />
+    <section className="card relative grid overflow-hidden !bg-transparent md:grid-cols-[minmax(0,1fr)_minmax(240px,34%)]" aria-label={`${PHASE[j.phase]} ${j.title}`}>
+      <div className="relative z-10 flex min-w-0 flex-col bg-card p-6 md:border-r md:border-line">
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium text-accent">{PHASE[j.phase]}</div>
+            <button className="wide mt-0.5 block max-w-full truncate text-left text-[25px] leading-tight font-semibold tracking-[-.02em] hover:text-accent" onClick={() => open(j.projectId)}>
+              {j.title}
+            </button>
+            <div className="mt-1 truncate font-mono text-[11.5px] text-ink-3">{j.filename}</div>
           </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[12px] font-semibold tracking-[.12em] text-cyan uppercase">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan" />
-            {PHASE[j.phase]}
-          </div>
-          <h2 className="mt-1 truncate text-[26px] font-bold">{j.title}</h2>
-          <div className="truncate font-mono text-[12px] text-ink-3">{j.filename}</div>
-          {downloading && j.step && <div className="mt-1.5 truncate text-[12.5px] text-ink-2">{j.step}</div>}
-        </div>
-        {(downloading || j.phase === "building") && (
-          <button className="btn shrink-0" onClick={() => api.cancel(j.projectId)}>
-            <Icon name="x" /> Stop
-          </button>
-        )}
-      </div>
-
-      {downloading ? (
-        <div className="relative mt-6 flex flex-col gap-5">
-          <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
-            <Stat label="Speed" value={rate(j.speed)} big />
-            <Stat label="Downloaded" value={`${bytes(j.done) || "0 B"}${j.total ? ` of ${bytes(j.total)}` : ""}`} />
-            <Stat label="Time left" value={left ?? "…"} />
-            {history && history.peak > 0 && <Stat label="Peak" value={rate(history.peak)} />}
-            <span className="ml-auto font-head text-[40px] leading-none font-bold text-ink-3 tabular-nums">{Math.floor(pct)}%</span>
-          </div>
-          <div className="bar !h-2">
-            <i style={{ width: `${pct}%` }} />
-          </div>
-          <SpeedGraph history={history} height={150} />
-        </div>
-      ) : (
-        <div className="relative mt-6 flex flex-col gap-3">
-          <Progress job={j} />
-          {j.log.length > 0 && (
-            <>
-              <button className="self-start text-[12.5px] text-ink-3 hover:text-ink" onClick={() => setLog(!log)}>
-                {log ? "Hide" : "Show"} details ({j.log.length} lines)
-              </button>
-              {log && <LogView lines={j.log} />}
-            </>
+          {(downloading || j.phase === "building") && (
+            <button className="btn sm shrink-0" onClick={() => void api.cancel(j.projectId)}>
+              <Icon name="stop" /> Stop
+            </button>
           )}
         </div>
-      )}
+
+        {downloading ? (
+          <div className="mt-6 flex flex-1 flex-col gap-5">
+            <SpeedGraph history={history} height={148} />
+            <dl className="m-0 mt-auto grid grid-cols-[1fr_1fr_1.7fr_1fr] gap-4">
+              <Stat label="Speed" value={rate(j.speed)} />
+              <Stat label="Fastest" value={history?.peak ? rate(history.peak) : "–"} />
+              <Stat label="Downloaded" value={`${bytes(j.done) || "0 B"}${j.total ? ` of ${bytes(j.total)}` : ""}`} />
+              <Stat label="Time left" value={left ?? "–"} />
+            </dl>
+            {j.step && <div className="truncate text-[12.5px] text-ink-2">{j.step}</div>}
+          </div>
+        ) : (
+          <div className="mt-6 flex flex-col gap-3">
+            <Progress job={j} />
+            {j.log.length > 0 && (
+              <>
+                <button className="btn sm quiet -ml-2.5 self-start" aria-expanded={log} onClick={() => setLog(!log)}>
+                  {log ? "Hide" : "Show"} the log, {j.log.length} {j.log.length === 1 ? "line" : "lines"}
+                </button>
+                {log && <LogView lines={j.log} />}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="relative grid min-h-[330px] place-items-center max-md:hidden">
+        <StageSlot pose="downloads" progress={known ? part : null} working={!known} className="absolute inset-x-4 top-3 bottom-16" />
+        <div className="absolute bottom-5 text-center">
+          {known ? (
+            <span className="wide text-[34px] leading-none font-semibold tracking-[-.03em] tabular-nums">
+              {Math.floor(part * 100)}
+              <span className="text-[20px] text-ink-3">%</span>
+            </span>
+          ) : (
+            <span className="text-[13px] text-ink-2">{j.phase === "building" ? "Compiling" : j.phase === "queued" ? "Waiting its turn" : "Working"}</span>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
 
 function Running({ j, history }: { j: Job; history?: SpeedHistory }) {
-  const pct = j.total ? Math.min(100, (j.done / j.total) * 100) : 0;
+  const known = j.phase === "downloading" && !!j.total;
   return (
-    <div className="card flex items-center gap-4 p-4">
+    <div className="flex items-center gap-4 px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="truncate font-semibold">{j.title}</span>
-          <span className="shrink-0 text-[12px] text-ink-3">{PHASE[j.phase]}</span>
-          {j.step && <span className="truncate text-[12px] text-ink-3">· {j.step}</span>}
+          <span className="shrink-0 font-semibold">{j.title}</span>
+          <span className="truncate text-[12.5px] text-ink-3">{j.step ?? PHASE[j.phase]}</span>
         </div>
-        <div className={`mt-2 bar ${j.phase === "downloading" && j.total ? "" : "indet"}`}>
-          <i style={{ width: `${pct}%` }} />
+        <div className={`bar mt-2 ${known ? "" : "indet"}`}>
+          <i style={known ? { transform: `scaleX(${Math.min(1, j.done / j.total!)})` } : undefined} />
         </div>
       </div>
       {j.phase === "downloading" && (
         <>
-          <div className="w-32">
-            <SpeedGraph history={history} height={34} compact />
+          <div className="w-28">
+            <SpeedGraph history={history} height={30} compact />
           </div>
-          <div className="w-24 text-right font-mono text-[12.5px] text-ink-2">
+          <div className="w-24 text-right font-mono text-[12px] text-ink-2">
             {rate(j.speed)}
             <div className="text-[11px] text-ink-3">{eta(j.done, j.total, j.speed) ?? ""}</div>
           </div>
         </>
       )}
-      <button className="btn sm icon" title="Stop" onClick={() => api.cancel(j.projectId)}>
-        <Icon name="x" />
-      </button>
+      {(j.phase === "downloading" || j.phase === "building" || j.phase === "queued") && (
+        <button className="btn sm icon quiet" title="Stop" aria-label={`Stop ${j.title}`} onClick={() => void api.cancel(j.projectId)}>
+          <Icon name="x" />
+        </button>
+      )}
     </div>
   );
 }
@@ -135,19 +146,15 @@ function Finished({ j, clear, open }: { j: Job; clear: () => void; open: (id: st
   const failed = j.phase === "failed";
   const items: MenuItem[] = [
     { label: "Show tool", icon: "info", run: () => open(j.projectId) },
-    ...(j.savedTo ? [{ label: "Show in folder", icon: "folder", run: () => api.reveal(j.savedTo!).catch(fail) }, { label: "Copy file path", icon: "copy", run: () => copyText(j.savedTo!) }] : []),
-    ...(j.log.length ? [{ label: "Copy details", icon: "list", run: () => copyText(j.log.join("\n")) }] : []),
+    ...(j.savedTo ? [{ label: "Show in folder", icon: "folder", run: () => api.reveal(j.savedTo!).catch(fail) }, { label: "Copy file path", icon: "copy", run: () => copy(j.savedTo!) }] : []),
+    ...(j.log.length ? [{ label: "Copy details", icon: "list", run: () => copy(j.log.join("\n")) }] : []),
     "-" as const,
     { label: "Remove from the list", icon: "x", run: clear },
   ];
   return (
-    <div className="flex flex-col gap-2 px-4 py-3" onContextMenu={(e) => menu(e, items)}>
+    <div className="flex flex-col gap-2 py-2.5 pr-3 pl-4" onContextMenu={(e) => menu(e, items)}>
       <div className="flex items-center gap-3">
-        <span
-          className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${failed ? "bg-bad/15 text-bad" : j.phase === "done" ? "bg-ok/15 text-ok" : "bg-bg-2 text-ink-3"}`}
-        >
-          <Icon name={failed ? "warn" : j.phase === "done" ? "check" : "x"} className="!h-4 !w-4" />
-        </span>
+        <Icon name={failed ? "warn" : j.phase === "done" ? "check" : "stop"} className={failed ? "text-bad" : j.phase === "done" ? "text-accent" : "text-ink-3"} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{j.title}</div>
           <div className="truncate text-[12.5px] text-ink-3">
@@ -155,7 +162,7 @@ function Finished({ j, clear, open }: { j: Job; clear: () => void; open: (id: st
           </div>
         </div>
         {j.savedTo && (
-          <button className="btn sm" onClick={() => api.reveal(j.savedTo!)}>
+          <button className="btn sm" onClick={() => api.reveal(j.savedTo!).catch(fail)}>
             <Icon name="folder" /> Show
           </button>
         )}
@@ -164,11 +171,11 @@ function Finished({ j, clear, open }: { j: Job; clear: () => void; open: (id: st
             {log ? "Hide log" : "Log"}
           </button>
         )}
-        <button className="btn sm icon" title="Remove from the list" onClick={clear}>
+        <button className="btn sm icon quiet" title="Remove from the list" aria-label="Remove from the list" onClick={clear}>
           <Icon name="x" />
         </button>
       </div>
-      {failed && j.hint && <div className="pl-11 text-[12.5px] text-ink-3">{j.hint}</div>}
+      {failed && j.hint && <div className="pl-7 text-[12.5px] text-ink-3">{j.hint}</div>}
       {log && <LogView lines={j.log} />}
     </div>
   );
@@ -177,15 +184,15 @@ function Finished({ j, clear, open }: { j: Job; clear: () => void; open: (id: st
 export function Downloads({
   jobs,
   history,
-  lib,
   clear,
   open,
+  discover,
 }: {
   jobs: Record<string, Job>;
   history: Record<string, SpeedHistory>;
-  lib: Library;
   clear: (id: string) => void;
   open: (id: string) => void;
+  discover: () => void;
 }) {
   const list = Object.values(jobs);
   const active = list.filter(isActive);
@@ -196,45 +203,40 @@ export function Downloads({
 
   if (list.length === 0) {
     return (
-      <div className="page flex flex-col items-center gap-4 py-32 text-center">
-        <span className="grid h-16 w-16 place-items-center rounded-2xl bg-hi text-cyan">
-          <Icon name="download" className="!h-7 !w-7" />
-        </span>
-        <div>
-          <div className="text-[18px] font-bold">Nothing downloading</div>
-          <p className="text-[14px] text-ink-3">Installs and builds show up here while they run, with their speed.</p>
-        </div>
+      <div className="page flex min-h-full flex-col items-center justify-center px-8 pb-16 text-center">
+        <Obj name="download" size={256} intro />
+        <h1 className="display mt-1 text-[28px]">Nothing is downloading</h1>
+        <p className="mt-2 max-w-[46ch] text-[15px] text-ink-2">Installs, updates and builds run here, with their speed and their log.</p>
+        <button className="btn lg mt-6" onClick={discover}>
+          Look through the tools
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="page mx-auto flex max-w-[1080px] flex-col gap-5 px-8 py-7">
-      <div className="flex items-baseline gap-3">
-        <h1 className="display text-[44px] leading-[1.15]">Downloads</h1>
-        {active.length > 0 && (
-          <span className="text-[14px] text-ink-3">
-            {active.length} running{total > 0 ? ` · ${rate(total)}` : ""}
-          </span>
-        )}
-      </div>
-      {current && <Current j={current} lib={lib} history={history[current.projectId]} />}
+    <div className="relative mx-auto flex max-w-[1080px] flex-col gap-7 px-8 pt-6 pb-14">
+      <header className="page">
+        <h1 className="display text-[40px] leading-[1.1]">Downloads</h1>
+        <p className="mt-2 text-[15px] text-ink-2">{active.length > 0 ? `${active.length} running${total > 0 ? ` at ${rate(total)}` : ""}.` : "Nothing is running."}</p>
+      </header>
+      {current && <Current key={current.projectId} j={current} history={history[current.projectId]} open={open} />}
       {others.length > 0 && (
-        <div className="flex flex-col gap-2.5">
+        <div className="card divide-y divide-line overflow-hidden">
           {others.map((j) => (
             <Running key={j.projectId} j={j} history={history[j.projectId]} />
           ))}
         </div>
       )}
       {done.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="eyebrow">Finished</h2>
-            <button className="text-[12.5px] text-ink-3 hover:text-ink" onClick={() => done.forEach((j) => clear(j.projectId))}>
+        <section className="page flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">Finished</h2>
+            <button className="btn sm quiet" onClick={() => done.forEach((j) => clear(j.projectId))}>
               Clear all
             </button>
           </div>
-          <div className="card divide-y divide-line">
+          <div className="card divide-y divide-line overflow-hidden">
             {done.map((j) => (
               <Finished key={j.projectId} j={j} clear={() => clear(j.projectId)} open={open} />
             ))}

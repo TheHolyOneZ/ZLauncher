@@ -5,6 +5,7 @@ export interface Option<T extends string | number> {
   value: T;
   label: string;
   hint?: string;
+  title?: string;
   icon?: ReactNode;
 }
 
@@ -14,7 +15,6 @@ export function Select<T extends string | number>({
   onChange,
   className = "",
   size = "md",
-  shape = "rounded",
   label,
   disabled = false,
 }: {
@@ -23,7 +23,6 @@ export function Select<T extends string | number>({
   onChange: (v: T) => void;
   className?: string;
   size?: "sm" | "md";
-  shape?: "rounded" | "square";
   label?: string;
   disabled?: boolean;
 }) {
@@ -70,8 +69,7 @@ export function Select<T extends string | number>({
     }
   };
 
-  const radius = shape === "square" ? "rounded-[8px]" : size === "sm" ? "rounded-full" : "rounded-[10px]";
-  const h = size === "sm" ? `h-[30px] text-[13px] ${radius} pl-3 pr-2.5` : `h-[38px] text-[13.5px] ${radius} pl-3.5 pr-3`;
+  const h = size === "sm" ? "h-[34px] text-[12.5px] rounded-[8px] pl-3 pr-2.5" : "h-[36px] text-[13.5px] rounded-ctl pl-3 pr-2.5";
   return (
     <div ref={root} className={`relative ${className}`}>
       <button
@@ -82,7 +80,7 @@ export function Select<T extends string | number>({
         aria-label={label}
         disabled={disabled}
         className={`flex w-full items-center gap-2 border bg-bg-2 font-medium text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${h} ${
-          open ? "border-cyan/60 ring-4 ring-hi" : "border-line hover:border-line-2"
+          open ? "border-accent ring-3 ring-hi" : "border-line-2 hover:border-ink/30"
         }`}
         onClick={() => setOpen(!open)}
         onKeyDown={onKey}
@@ -95,7 +93,7 @@ export function Select<T extends string | number>({
         <div
           id={id}
           role="listbox"
-          className="menu absolute right-0 z-40 mt-1.5 max-h-64 min-w-full max-w-[min(360px,85vw)] overflow-y-auto overflow-x-hidden rounded-xl border border-line-2 bg-card p-1 shadow-[var(--shadow)]"
+          className="menu absolute right-0 z-40 mt-1.5 max-h-64 min-w-full max-w-[min(360px,85vw)] overflow-y-auto overflow-x-hidden rounded-mid border border-line-2 bg-raise p-1 shadow-[var(--shadow)]"
         >
           {options.map((o, i) => (
             <button
@@ -103,8 +101,8 @@ export function Select<T extends string | number>({
               type="button"
               role="option"
               aria-selected={o.value === value}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] whitespace-nowrap ${
-                i === focus ? "bg-hi text-ink" : "text-ink-2"
+              className={`flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-[7px] text-left text-[13px] whitespace-nowrap ${
+                i === focus ? "bg-ink/7 text-ink" : "text-ink-2"
               }`}
               onMouseEnter={() => setFocus(i)}
               onClick={() => pick(o.value)}
@@ -114,7 +112,7 @@ export function Select<T extends string | number>({
                 <span className="block truncate font-medium">{o.label}</span>
                 {o.hint && <span className="block text-[12px] text-ink-3">{o.hint}</span>}
               </span>
-              <Icon name="check" className={`!h-4 !w-4 text-cyan ${o.value === value ? "" : "invisible"}`} />
+              <Icon name="check" className={`!h-4 !w-4 text-accent ${o.value === value ? "" : "invisible"}`} />
             </button>
           ))}
         </div>
@@ -130,36 +128,34 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
       role="switch"
       aria-checked={on}
       aria-label={label}
-      className={`relative h-[26px] w-[46px] shrink-0 rounded-full border transition-colors duration-200 ${
-        on ? "border-transparent bg-gradient-to-r from-cyan to-[color-mix(in_srgb,var(--cyan)_55%,var(--violet))]" : "border-line-2 bg-bg-2"
-      }`}
+      className={`relative h-[22px] w-[40px] shrink-0 rounded-[6px] border transition-colors duration-200 ${on ? "border-transparent bg-accent" : "border-line-2 bg-bg-2 hover:border-ink/30"}`}
       onClick={() => onChange(!on)}
     >
       <span
-        className={`absolute top-1/2 h-[20px] w-[20px] -translate-y-1/2 rounded-full shadow-md transition-all duration-200 ${
-          on ? "left-[22px] bg-white" : "left-[2px] bg-ink-3"
-        }`}
+        className={`absolute top-1/2 left-[2px] h-[16px] w-[16px] rounded-[4px] transition-[transform,background-color] duration-300 ease-[var(--snap)] ${on ? "bg-on-accent" : "bg-ink-3"}`}
+        style={{ transform: `translate(${on ? 18 : 0}px, -50%)` }}
       />
     </button>
   );
 }
 
-export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: Option<T>[]; onChange: (v: T) => void }) {
+export function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label?: string }) {
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const at = options.findIndex((o) => o.value === value);
+    const next = (at + by + options.length) % options.length;
+    onChange(options[next].value);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+  };
   return (
-    <div role="radiogroup" className="inline-flex rounded-[11px] border border-line bg-bg-2 p-[3px]">
+    <div role="radiogroup" aria-label={label} className="seg" onKeyDown={onKey}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button
-            key={String(o.value)}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            className={`flex h-[30px] items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium whitespace-nowrap transition-all ${
-              on ? "bg-card text-ink shadow-[0_1px_0_var(--line-2),0_4px_14px_-6px_rgba(0,0,0,.6)]" : "text-ink-3 hover:text-ink"
-            }`}
-            onClick={() => onChange(o.value)}
-          >
+          <button key={String(o.value)} type="button" role="radio" aria-checked={on} aria-label={o.label || o.title} title={o.title} tabIndex={on ? 0 : -1} className={on ? "on" : ""} onClick={() => onChange(o.value)}>
             {o.icon}
             {o.label}
           </button>

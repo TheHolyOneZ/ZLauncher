@@ -18,7 +18,6 @@ const PATHS: Record<string, string> = {
   up: "M12 19V5M5 12l7-7 7 7",
   folder: "M3 6h6l2 2h10v11H3z",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
-  heart: "M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.5 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.5 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z",
   sort: "M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4",
   warn: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",
@@ -28,7 +27,15 @@ const PATHS: Record<string, string> = {
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
   bug: "M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM12 11v8M3 13h5M16 13h5M4 7l4 3M20 7l-4 3M4 20l4-3M20 20l-4-3",
-  star: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z",
+  star: "M12 3.4l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L12 16.93l-5.3 2.78 1.01-5.9L3.42 9.63l5.93-.86z",
+  rows: "M4 6h16M4 12h16M4 18h16",
+  command: "M9 9h6v6H9zM9 9H6.5A2.5 2.5 0 1 1 9 6.5zM15 9V6.5A2.5 2.5 0 1 1 17.5 9zM15 15h2.5a2.5 2.5 0 1 1-2.5 2.5zM9 15v2.5A2.5 2.5 0 1 1 6.5 15z",
+  spark: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
+  moon: "M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z",
+  cpu: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
+  tag: "M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8a1.4 1.4 0 0 1 0 2l-7 7a1.4 1.4 0 0 1-2 0zM8 8h.01",
+  enter: "M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4",
   plus: "M12 5v14M5 12h14",
   stop: "M7 7h10v10H7z",
   down: "M6 9l6 6 6-6",
@@ -54,9 +61,9 @@ const PATHS: Record<string, string> = {
   help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
 };
 
-export function Icon({ name, className = "" }: { name: keyof typeof PATHS | string; className?: string }) {
+export function Icon({ name, className = "", filled = false }: { name: keyof typeof PATHS | string; className?: string; filled?: boolean }) {
   return (
-    <svg className={`i ${className}`} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={`i ${className}`} viewBox="0 0 24 24" aria-hidden="true" style={filled ? { fill: "currentColor" } : undefined}>
       <path d={PATHS[name] ?? ""} />
     </svg>
   );

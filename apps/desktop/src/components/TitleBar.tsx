@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AdminStatus, Os, SelfUpdate } from "../api";
 import { Icon } from "./Icon";
-import logo from "../assets/logo.png";
+import { Mark } from "./Mark";
 
 type Win = {
   minimize: () => Promise<void>;
@@ -43,8 +43,8 @@ function WinButton({ label, onClick, danger = false, children }: { label: string
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`grid h-[30px] w-[42px] place-items-center rounded-lg text-ink-3 transition-colors duration-150 ${
-        danger ? "hover:bg-[#e5484d] hover:text-white" : "hover:bg-hi hover:text-ink"
+      className={`grid h-[28px] w-[38px] place-items-center rounded-[5px] text-ink-3 transition-colors duration-150 ${
+        danger ? "hover:bg-bad-solid hover:text-white" : "hover:bg-ink/7 hover:text-ink"
       }`}
     >
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden>
@@ -63,7 +63,7 @@ export function TitleBar({
   onUpdate,
 }: {
   os: Os;
-  where: string;
+  where: string[];
   admin: AdminStatus | null;
   onAdmin: () => void;
   update: SelfUpdate | null;
@@ -71,45 +71,39 @@ export function TitleBar({
 }) {
   const max = useMaximized();
   const mac = os === "macos";
+  const waiting = update?.state === "installing" || update?.state === "waiting";
   return (
-    <header data-tauri-drag-region className="fx-side relative z-30 flex h-11 shrink-0 items-center border-b border-line select-none">
-      <div data-tauri-drag-region className={`flex h-full w-[248px] shrink-0 items-center gap-2.5 border-r border-line ${mac ? "pl-[84px]" : "pl-4"}`}>
-        <img data-tauri-drag-region src={logo} alt="" className="h-[22px] w-[22px] rounded-[6px]" draggable={false} />
-        <span data-tauri-drag-region className="font-head text-[15px] font-bold tracking-tight">
-          zlauncher
+    <header data-tauri-drag-region className="rail relative z-30 flex h-10 shrink-0 items-center border-b border-line select-none">
+      <div data-tauri-drag-region className={`flex h-full w-[236px] shrink-0 items-center gap-2.5 ${mac ? "pl-[84px]" : "pl-[17px]"}`}>
+        <Mark size={17} className="pointer-events-none" />
+        <span data-tauri-drag-region className="wide text-[13.5px] font-[640] tracking-[-.015em]">
+          ZLauncher
         </span>
       </div>
-      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center px-5">
-        <span data-tauri-drag-region className="truncate text-[12.5px] font-medium text-ink-3">
-          {where}
-        </span>
-      </div>
+      <nav data-tauri-drag-region aria-label="Where you are" className="flex min-w-0 flex-1 items-center gap-1.5 px-7 text-[12.5px] text-ink-3">
+        {where.map((w, i) => (
+          <span key={i} data-tauri-drag-region className="flex min-w-0 items-center gap-1.5">
+            {i > 0 && <span className="pointer-events-none text-line-2">/</span>}
+            <span data-tauri-drag-region className={`truncate ${i === where.length - 1 ? "text-ink-2" : ""}`}>
+              {w}
+            </span>
+          </span>
+        ))}
+      </nav>
       {update && (
         <button
-          className="mr-2 flex h-[26px] items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/10 px-2.5 text-[11.5px] font-medium text-cyan transition-colors hover:bg-cyan/20"
+          className="mr-1.5 flex h-[25px] items-center gap-1.5 rounded-[5px] bg-hi px-2.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent/20"
           title={update.state === "ready" && update.canInstall ? `ZLauncher ${update.version} is downloaded. Click to restart into it.` : `ZLauncher ${update.version} is out`}
           onClick={onUpdate}
-          disabled={update.state === "installing" || update.state === "waiting"}
+          disabled={waiting}
         >
-          {update.state === "downloading" || update.state === "installing" || update.state === "waiting" ? (
-            <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-cyan/30 border-t-cyan" />
-          ) : (
-            <Icon name="up" className="!h-3 !w-3" />
-          )}
-          {update.state === "installing" || update.state === "waiting"
-            ? "Updating…"
-            : update.state === "ready" && update.canInstall
-              ? "Restart to update"
-              : update.state === "downloading"
-                ? `Update ${update.total ? Math.round((update.done / update.total) * 100) : 0}%`
-                : `${update.version} available`}
+          <Icon name={update.state === "downloading" || waiting ? "refresh" : "up"} className={`!h-3 !w-3 ${update.state === "downloading" || waiting ? "spin" : ""}`} />
+          {waiting ? "Updating…" : update.state === "ready" && update.canInstall ? "Restart to update" : update.state === "downloading" ? `Update ${update.total ? Math.round((update.done / update.total) * 100) : 0}%` : `${update.version} available`}
         </button>
       )}
       {admin?.supported && (
         <button
-          className={`mr-2 flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors ${
-            admin.unlocked ? "border-ok/40 bg-ok/10 text-ok hover:bg-ok/15" : "border-line-2 text-ink-3 hover:border-cyan/40 hover:text-ink"
-          }`}
+          className={`mr-1.5 flex h-[25px] items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium transition-colors ${admin.unlocked ? "bg-hi text-accent hover:bg-accent/20" : "text-ink-3 hover:bg-ink/5 hover:text-ink"}`}
           title={admin.unlocked ? "Administrator rights are unlocked for this session. Click to lock." : "Unlock administrator rights for this session"}
           onClick={onAdmin}
         >
@@ -118,7 +112,7 @@ export function TitleBar({
         </button>
       )}
       {!mac && (
-        <div className="flex items-center gap-1 pr-2">
+        <div className="flex items-center gap-0.5 pr-1.5">
           <WinButton label="Minimize" onClick={() => win().then((w) => w?.minimize())}>
             <path d="M2.5 6h7" />
           </WinButton>

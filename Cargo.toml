@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.4.5"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.82"
 license = "GPL-3.0-or-later"
@@ -59,6 +59,15 @@ reqwest = { version = "0.13.4", default-features = false, features = [
 scraper = "0.27.0"
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "fs", "process", "sync", "time", "io-util", "net"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.zune-core]
+opt-level = 3
 
 [profile.release]
 opt-level = "s"

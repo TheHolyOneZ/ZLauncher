@@ -2,6 +2,54 @@
 
 Every ZLauncher release, newest first. The first paragraph of each version becomes the update notice inside the launcher; the whole section becomes the release notes.
 
+## [0.5.0] - 2026-12-24
+
+ZLauncher has a new look: graphite, one accent colour, and real 3D objects made for it. Ctrl K now finds any tool or command, large windows run smoothly, and a few long-standing annoyances are gone.
+
+### New
+
+- **A new design.** Every page is redrawn in neutral graphite with a single ice-blue accent, in dark and light. The posters bring the colour, the launcher stays out of the way.
+- **3D objects.** Each category, page and empty state has its own object, modelled and path-traced for ZLauncher in the same dark titanium. They turn towards the pointer.
+- **The Z, live.** The ZLauncher mark is a real-time 3D model on Discover, Downloads and About. While something downloads, its parts close in and its ring fills up with the progress. On About you can turn it by dragging.
+- **Command palette.** Ctrl K (Cmd K on a Mac) finds any tool or command. Enter shows it, Ctrl Enter installs, opens or updates it right away.
+- **List view.** Show the tools as cards or as a compact list, on Discover or in Settings.
+- **Status bar.** When the websites were last checked, waiting updates and the running download are always in view at the bottom.
+- **Nameplates.** Tools without a promo picture have their own artwork now instead of a single letter.
+- **What an update changes.** Updates in the Library open their release notes in place. With seven or more tools you can filter the list.
+- **More in this category.** A tool's page ends with related tools.
+- **Keyboard.** `/` searches, Ctrl 1, 2 and 3 switch pages, Ctrl and comma opens Settings, and the arrow keys move between tools.
+- Settings has a section list on the side.
+- **Pictures without a connection.** The launcher keeps a small copy of every tool picture, so Discover fills up faster and still shows them offline.
+
+### Changed
+
+- The Effects setting covers the live 3D scene, the turning objects and the transitions. The particle background, click sparks and letter waves are gone.
+- Favorites use a star instead of a heart.
+
+### Fixed
+
+- **Freezing in large windows.** Scrolling Discover, moving the pointer over the cards, opening a tool and going back could drop to a few frames a second. The pictures are up to 1920x1080 and were redrawn at full size over and over; every page change also made the window work through all of Discover again. In a 2560x1440 window these now run at 50 to 60 frames a second.
+- **Flickering on Linux.** With current WebKitGTK (2.54), outlines, text or the title bar could jump back and forth between an old and a new picture, for example after switching the theme or while a video was playing. The launcher now has the window redrawn as a whole instead of in patches.
+- Switching the theme changes everything at once instead of fading each part at its own speed.
+- Opening the assistant or Talk to TheZ in a smaller window darkened the page for a moment first.
+- Typing `/` in the assistant or in a Talk to TheZ message jumped to the search field instead of writing a slash.
+- Pressing Enter on a card's Install button also opened the tool's page.
+- The number next to a category left out tools that belong to it as a second category, so it was lower than what the category showed.
+- Clicks in the first half second after starting were lost to the fading start screen.
+- If an update couldn't be started from a card or with Update all, nothing said so. Now a message does.
+- A right-click menu near the edge could run out of the window.
+- The notice about a new reply from TheHolyOneZ could cover the one about a finished install.
+- With a theme picked in Settings, the start screen still used the system's theme.
+- The Library counted tools that were removed outside the launcher.
+
+### Under the hood
+
+- `pictures.rs` serves tool pictures over a `picture:` address: fetched once from zsync.eu or zlogic.eu, scaled to 640 or 1280 pixels, kept in the cache folder and renewed after a week. If that fails, the original is shown. "Look up again" in Settings clears them.
+- Discover is skipped by layout and painting while another page is open, cards have their own layer, and nothing measures the page on pointer moves any more. The live Z rests after 12 seconds without input.
+- The new setting `view` keeps the layout. The `motion` package and four unused fonts are gone.
+- The flicker came from WebKitGTK's damage tracking. It is switched off when the window's settings are created (`webview.rs`), which needs `webkit2gtk` and `libc` as direct dependencies on Linux. Checked by recording the real window on a GPU at 60 frames a second, before and after.
+- The behaviour fixes are covered by browser tests.
+
 ## [0.4.5] - 2026-12-10
 
 On macOS, updating tools like ZCashflow and ZSortMail works again, and the launcher tells you when it has to be moved to Applications before it can update itself.

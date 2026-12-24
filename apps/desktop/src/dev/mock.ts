@@ -26,6 +26,7 @@ const settings: Settings = {
   effects: (hash.get("fx") as Settings["effects"]) ?? "full",
   sidebar: [],
   sidebarHidden: [],
+  view: (hash.get("view") as Settings["view"]) ?? "grid",
 };
 let adminUnlocked = false;
 
@@ -337,8 +338,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       const manual = want === "manual" || aur || mac;
       return {
         state: manual ? "available" : st,
-        current: "0.4.1",
-        version: st === "latest" ? null : "0.4.2",
+        current: "0.5.0",
+        version: st === "latest" ? null : "0.5.1",
         notes: "Esc takes you back from a tool's page, and the Back button now shows it. Closing a right-click menu with Esc no longer leaves the page too.",
         done: 31_000_000,
         total: 52_000_000,

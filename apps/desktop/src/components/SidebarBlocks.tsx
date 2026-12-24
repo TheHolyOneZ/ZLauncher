@@ -83,7 +83,7 @@ export function SidebarBlocks({ settings, save, icons }: { settings: Settings; s
     const row = rows()[drag.from];
     if (row) {
       row.style.transition = "none";
-      row.style.transform = `translate3d(0, ${dy}px, 0) scale(1.015)`;
+      row.style.transform = `translate3d(0, ${dy}px, 0) scale(1.01)`;
     }
     const to = Math.max(0, Math.min(order.length - 1, Math.round(drag.from + dy / drag.step)));
     if (to !== drag.to) {
@@ -130,11 +130,11 @@ export function SidebarBlocks({ settings, save, icons }: { settings: Settings; s
   const custom = (settings.sidebar?.length ?? 0) > 0 || (settings.sidebarHidden?.length ?? 0) > 0;
 
   return (
-    <div className="flex flex-col gap-3 px-5 py-4">
+    <div className="flex flex-col gap-3 px-4 py-4">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <div className="text-[14.5px] font-semibold">Blocks</div>
-          <div className="mt-0.5 text-[13px] leading-snug text-ink-3">Drag a block by its grip to move it, or focus the grip and use the arrow keys. Switch a block off to hide it. Settings always stays, so you can get back here.</div>
+          <div className="text-[14px] font-semibold">Order and visibility</div>
+          <div className="mt-0.5 text-[13px] leading-snug text-ink-3">Drag an entry by its grip, or focus the grip and use the arrow keys. Switch one off to hide it. Settings always stays, so you can get back here.</div>
         </div>
         <button type="button" className="btn sm shrink-0" disabled={!custom} onClick={reset}>
           Reset
@@ -164,10 +164,10 @@ export function SidebarBlocks({ settings, save, icons }: { settings: Settings; s
               >
                 <Grip />
               </button>
-              <span className="block-icon">{icons[id]}</span>
+              <span className="text-ink-3">{icons[id]}</span>
               <span className="min-w-0 flex-1 truncate text-[14px]">{BLOCK_LABEL[id]}</span>
               {id === ALWAYS_SHOWN ? (
-                <span className="eyebrow">always on</span>
+                <span className="text-[12px] text-ink-3">Always on</span>
               ) : (
                 <Toggle on={!hidden} onChange={(v) => toggle(id, v)} label={`Show ${BLOCK_LABEL[id]} in the sidebar`} />
               )}

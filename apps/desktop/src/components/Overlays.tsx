@@ -64,30 +64,26 @@ function Dialog({ d }: { d: NonNullable<State["dialog"]> }) {
   }, [d]);
 
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-[rgba(4,6,12,.62)] p-6" onMouseDown={(e) => e.target === e.currentTarget && close(false)}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="ov-title" className="page card w-full max-w-[440px] overflow-hidden shadow-[var(--shadow)]">
-        <div className="flex gap-4 p-6">
-          <span
-            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ${
-              d.danger || d.notice ? "bg-bad/12 text-bad ring-bad/25" : "bg-cyan/12 text-cyan ring-cyan/25"
-            }`}
-          >
-            <Icon name={d.notice ? "warn" : d.danger ? "trash" : "info"} className="!h-[18px] !w-[18px]" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id="ov-title" className="text-[17px] font-bold">
-              {d.title}
-            </h2>
-            {d.body && <p className="selectable mt-1.5 text-[13.5px] leading-relaxed break-words text-ink-2">{d.body}</p>}
-          </div>
+    <div className="scrim fixed inset-0 z-[93] grid place-items-center p-6" onMouseDown={(e) => e.target === e.currentTarget && close(false)}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="ov-title" aria-describedby={d.body ? "ov-body" : undefined} className="dialog w-full max-w-[430px] overflow-hidden">
+        <div className="p-6 pb-5">
+          <h2 id="ov-title" className="flex items-center gap-2.5 text-[17px] font-semibold">
+            {(d.danger || d.notice) && <Icon name={d.notice ? "warn" : "trash"} className="!h-[18px] !w-[18px] text-bad" />}
+            {d.title}
+          </h2>
+          {d.body && (
+            <p id="ov-body" className="selectable scroll mt-2 max-h-[40vh] text-[14px] leading-[1.6] break-words whitespace-pre-line text-ink-2">
+              {d.body}
+            </p>
+          )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-line bg-bg-2/60 px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-line bg-bg-2 px-4 py-3">
           {!d.notice && (
-            <button className="btn sm" onClick={() => close(false)}>
+            <button className="btn" onClick={() => close(false)}>
               Cancel
             </button>
           )}
-          <button ref={okRef} className={`btn sm ${d.danger ? "danger-solid" : "go"}`} onClick={() => close(true)}>
+          <button ref={okRef} className={`btn ${d.danger ? "danger-solid" : "go"}`} onClick={() => close(true)}>
             {d.ok ?? "OK"}
           </button>
         </div>
@@ -106,10 +102,11 @@ function Menu({ m }: { m: NonNullable<State["menu"]> }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const left = m.x + r.width > window.innerWidth - 8 ? Math.max(8, m.x - r.width) : m.x;
-    const top = m.y + r.height > window.innerHeight - 8 ? Math.max(8, m.y - r.height) : m.y;
-    setPos({ left, top });
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = m.x + w > window.innerWidth - 8 ? m.x - w : m.x;
+    const top = m.y + h > window.innerHeight - 8 ? m.y - h : m.y;
+    setPos({ left: Math.max(8, Math.min(left, window.innerWidth - w - 8)), top: Math.max(8, Math.min(top, window.innerHeight - h - 8)) });
     el.focus();
   }, [m]);
 
@@ -154,21 +151,21 @@ function Menu({ m }: { m: NonNullable<State["menu"]> }) {
       ref={ref}
       role="menu"
       tabIndex={-1}
-      className="ctx fixed z-[95] min-w-[210px] rounded-xl border border-line-2 bg-card p-1.5 shadow-[var(--shadow)] outline-none"
+      className="ctx fixed z-[95] min-w-[214px] rounded-mid border border-line-2 bg-raise p-1 shadow-[var(--shadow)] outline-none"
       style={pos}
       onContextMenu={(e) => e.preventDefault()}
     >
       {m.items.map((it, i) =>
         it === "-" ? (
-          <div key={i} className="mx-2 my-1 h-px bg-line" />
+          <div key={i} className="mx-1 my-1 h-px bg-line" />
         ) : (
           <button
             key={i}
             role="menuitem"
             disabled={it.disabled}
-            className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors disabled:opacity-40 ${
+            className={`flex h-[30px] w-full items-center gap-2.5 rounded-[5px] px-2 text-left text-[13px] transition-colors disabled:opacity-40 ${
               it.danger ? "text-bad" : "text-ink"
-            } ${active === i ? (it.danger ? "bg-bad/12" : "bg-hi") : ""}`}
+            } ${active === i ? (it.danger ? "bg-bad/12" : "bg-ink/7") : ""}`}
             onMouseEnter={() => setActive(i)}
             onMouseLeave={() => setActive(-1)}
             onClick={() => {
@@ -200,7 +197,7 @@ export function Overlays() {
     window.addEventListener("contextmenu", onMenu);
     const demo = import.meta.env.DEV ? new URLSearchParams(location.hash.slice(1)).get("demo") : null;
     const t = window.setInterval(() => {
-      const card = document.querySelector<HTMLElement>(".discover-layer .tool");
+      const card = document.querySelector<HTMLElement>(".discover-layer [data-item]");
       if (!demo || !card) return;
       window.clearInterval(t);
       const r = card.getBoundingClientRect();

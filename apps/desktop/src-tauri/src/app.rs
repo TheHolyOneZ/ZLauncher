@@ -41,6 +41,7 @@ pub struct Settings {
     pub effects: String,
     pub sidebar: Vec<String>,
     pub sidebar_hidden: Vec<String>,
+    pub view: String,
 }
 
 impl Default for Settings {
@@ -68,6 +69,7 @@ impl Default for Settings {
             effects: "full".into(),
             sidebar: Vec::new(),
             sidebar_hidden: Vec::new(),
+            view: "grid".into(),
         }
     }
 }
@@ -221,6 +223,7 @@ pub struct App {
     pub(crate) github_token: zl_crawler::fetch::GithubToken,
     downloads: PathBuf,
     pub(crate) builds: PathBuf,
+    pub(crate) pictures: PathBuf,
     pub(crate) jobs: Mutex<HashMap<String, Job>>,
     pub(crate) assistant_chats_lock: Mutex<()>,
     pub(crate) system_queue: Arc<tokio::sync::Mutex<()>>,
@@ -282,6 +285,7 @@ impl App {
             github_token,
             downloads: cache_dir.join("downloads"),
             builds: cache_dir.join("builds"),
+            pictures: cache_dir.join("pictures"),
             jobs: Mutex::new(HashMap::new()),
             assistant_chats_lock: Mutex::new(()),
             system_queue: Arc::new(tokio::sync::Mutex::new(())),

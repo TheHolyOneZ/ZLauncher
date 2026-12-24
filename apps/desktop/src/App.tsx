@@ -1,6 +1,6 @@
-import { lazy, Profiler, ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, lazy, Profiler, ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AdminStatus, api, ago, canPlayVideo, Job, SelfUpdate, Settings } from "./api";
+import { AdminStatus, api, canPlayVideo, Job, SelfUpdate, Settings } from "./api";
 import { Icon } from "./components/Icon";
 import { AdminDialog } from "./components/AdminDialog";
 import { ResizeEdges, TitleBar, useSystemFrame } from "./components/TitleBar";
@@ -19,38 +19,37 @@ import { isActive, useJobs, useLibrary } from "./state";
 import { EffectsProvider, useEffectsLevel } from "./effects";
 import { NavIndicator } from "./components/NavIndicator";
 import { Block, blockHidden, blockOrder } from "./sidebar";
-import ClickSpark from "./components/bits/ClickSpark/ClickSpark";
-import logo from "./assets/logo.png";
-import assistantGlyph from "./assets/assistant-glyph.png";
-import ttzIcon from "./assets/ttz.png";
+import { updateAll } from "./components/projectMenu";
+import { Command, Palette } from "./components/Palette";
+import { StatusBar } from "./components/StatusBar";
+import { Mark } from "./components/Mark";
+import { ObjStill } from "./components/Obj";
 
-const Backdrop = lazy(() => import("./components/Backdrop"));
+const Stage = lazy(() => import("./components/stage/Stage"));
 
-function FxLayer() {
+function StageLayer() {
   const { level } = useEffectsLevel();
   const [warm, setWarm] = useState(false);
   useEffect(() => {
     let idle = 0;
     const t = window.setTimeout(() => {
-      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(() => setWarm(true), { timeout: 1500 });
+      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(() => setWarm(true), { timeout: 900 });
       else setWarm(true);
-    }, 900);
+    }, 220);
     return () => {
       window.clearTimeout(t);
       if (idle && "cancelIdleCallback" in window) window.cancelIdleCallback(idle);
     };
   }, []);
-  if (level === "off") return null;
+  if (level === "off" || !warm) return null;
   return (
-    <div className="fx-backdrop left-[248px]" aria-hidden>
-      {warm && (
-        <Suspense fallback={null}>
-          <Backdrop />
-        </Suspense>
-      )}
-    </div>
+    <Suspense fallback={null}>
+      <Stage />
+    </Suspense>
   );
 }
+
+const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.matches("input, textarea, select"));
 
 function dismissBoot(): () => void {
   const boot = document.getElementById("boot");
@@ -63,15 +62,6 @@ function dismissBoot(): () => void {
     cancelAnimationFrame(frame);
     window.clearTimeout(gone);
   };
-}
-
-function Sparks({ children }: { children: ReactNode }) {
-  const { motion, palette } = useEffectsLevel();
-  return (
-    <ClickSpark sparkColor={[palette.cyan, palette.violet]} sparkSize={7} sparkRadius={18} sparkCount={9} duration={420} shape="streak" glow={0.6} disabled={!motion} className="!h-full">
-      {children}
-    </ClickSpark>
-  );
 }
 
 type Tab = "browse" | "installed" | "downloads" | "settings" | "about";
@@ -119,8 +109,18 @@ export default function App() {
 
   useEffect(() => {
     const t = settings?.theme;
-    if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
-    else delete document.documentElement.dataset.theme;
+    if (!t) return;
+    const root = document.documentElement;
+    root.classList.add("swap");
+    if (t === "dark" || t === "light") {
+      root.dataset.theme = t;
+      localStorage.setItem("zl-theme", t);
+    } else {
+      delete root.dataset.theme;
+      localStorage.removeItem("zl-theme");
+    }
+    const settled = window.setTimeout(() => root.classList.remove("swap"), 80);
+    return () => window.clearTimeout(settled);
   }, [settings?.theme]);
 
   useSystemFrame(!!settings?.systemFrame, library?.host.os ?? "linux");
@@ -147,6 +147,7 @@ export default function App() {
       replies.then((f) => f());
     };
   }, [checkTtz]);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const adminWaiter = useRef<((unlocked: boolean) => void) | null>(null);
   const refreshAdmin = useCallback(() => {
     api.adminStatus().then(setAdmin).catch(() => {});
@@ -186,18 +187,28 @@ export default function App() {
 
   const browseView = tab === "browse" && !openId;
   const browseScroll = useRef(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     main.current?.scrollTo({ top: browseView ? browseScroll.current : 0 });
   }, [browseView, tab, openId]);
   useEffect(() => {
     browseScroll.current = 0;
     if (browseView) main.current?.scrollTo({ top: 0 });
-  }, [filters.cat, filters.fav, filters.os]);
+  }, [filters.cat, filters.fav]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing)) {
+      const typing = isTyping(e.target);
+      const mod = e.ctrlKey || e.metaKey;
+      const layered = assistantOpen || ttzOpen || adminOpen || paletteOpen;
+      const pages: Record<string, Tab> = { "1": "browse", "2": "installed", "3": "downloads", ",": "settings" };
+      if (mod && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!adminOpen) setPaletteOpen((v) => !v);
+      } else if (mod && !e.altKey && !e.shiftKey && pages[e.key] && !layered) {
+        e.preventDefault();
+        setTab(pages[e.key]);
+        setOpenId(null);
+      } else if (e.key === "/" && !mod && !typing && !layered) {
         e.preventDefault();
         setTab("browse");
         setOpenId(null);
@@ -213,11 +224,14 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, filters, assistantOpen, ttzOpen]);
+  }, [openId, filters, assistantOpen, ttzOpen, adminOpen, paletteOpen]);
 
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const p of library?.projects ?? []) if (p.category && !p.retired) m.set(p.category, (m.get(p.category) ?? 0) + 1);
+    for (const p of library?.projects ?? []) {
+      if (p.retired) continue;
+      for (const c of new Set([p.category, ...p.categories])) if (c) m.set(c, (m.get(c) ?? 0) + 1);
+    }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [library?.projects]);
 
@@ -318,23 +332,36 @@ export default function App() {
     api.setSettings(next).catch(console.error);
   }, []);
 
+  const setView = useCallback((view: Settings["view"]) => {
+    const s = latest.current;
+    if (!s) return;
+    const next = { ...s, view };
+    setSettings(next);
+    api.setSettings(next).catch(console.error);
+  }, []);
+
   const fx = (content: ReactNode) => <EffectsProvider level={settings?.effects ?? "full"}>{content}</EffectsProvider>;
 
   if (!library || !settings) {
     return fx(
       loadError ? (
         <div className="grid h-full place-items-center">
-          <div className="flex flex-col items-center gap-4 text-ink-3">
-            <img src={logo} alt="" className="h-12 w-12" />
-            <div className="selectable max-w-[60ch] text-center text-[13px]">{loadError}</div>
+          <div className="flex max-w-[60ch] flex-col items-center gap-3 text-center">
+            <Mark size={44} />
+            <h1 className="mt-2 text-[18px] font-semibold">ZLauncher couldn't start</h1>
+            <div className="selectable text-[13px] text-ink-2">{loadError}</div>
+            <button className="btn mt-2" onClick={() => location.reload()}>
+              Try again
+            </button>
           </div>
         </div>
       ) : null,
     );
   }
 
-  const updates = library.projects.filter((p) => p.installed?.present && p.installed.update).length;
-  const installed = library.projects.filter((p) => p.installed).length;
+  const present = library.projects.filter((p) => p.installed?.present);
+  const updatable = present.filter((p) => p.installed?.update);
+  const updates = updatable.length;
   const active = Object.values(jobs).filter(isActive).length;
   const project = openId ? library.projects.find((p) => p.id === openId) : undefined;
   const go = (t: Tab) => {
@@ -347,16 +374,23 @@ export default function App() {
   };
   const favorites = settings.favorites ?? [];
   const browsing = tab === "browse" && !project;
+  const mac = library.host.os === "macos";
+  const openAssistant = () => setAssistantOpen(true);
+  const openTtz = (id: string | null) => {
+    setTtzStart(id);
+    setTtzOpen(true);
+    setTtzReply(null);
+  };
 
-  const tabItem = (t: Tab, label: string, icon: string, badge: number, badgeClass: string) => (
+  const tabItem = (t: Tab, label: string, icon: string, count: number, live: boolean) => (
     <button key={t} className="nav-item" aria-current={tab === t && !openId && (t !== "browse" || (!filters.cat && !filters.fav))} onClick={() => (t === "browse" ? pickCategory(null) : go(t))}>
       <Icon name={icon} />
       {label}
-      {badge > 0 && <span className={`ml-auto rounded-full px-1.5 py-px font-mono text-[10.5px] ${badgeClass}`}>{badge}</span>}
+      {count > 0 && <span className={`count ml-auto ${live ? "live" : ""}`}>{count}</span>}
     </button>
   );
   const blocks: Record<Block, ReactNode> = {
-    browse: tabItem("browse", "Discover", "grid", 0, ""),
+    browse: tabItem("browse", "Discover", "grid", 0, false),
     favorites: (
       <button
         key="favorites"
@@ -367,187 +401,182 @@ export default function App() {
           go("browse");
         }}
       >
-        <Icon name="heart" />
+        <Icon name="star" />
         Favorites
-        {favorites.length > 0 && <span className="ml-auto font-mono text-[11px] text-ink-3">{favorites.length}</span>}
+        {favorites.length > 0 && <span className="count ml-auto">{favorites.length}</span>}
       </button>
     ),
     assistant: settings.assistantEnabled ? (
-      <button key="assistant" className="nav-item" onClick={() => setAssistantOpen(true)}>
-        <img src={assistantGlyph} alt="" draggable={false} className="-mx-px h-[18px] w-[18px] shrink-0" /> Assistant
-        <span className="ml-auto text-[10.5px] text-ink-3">NEW</span>
+      <button key="assistant" className="nav-item" onClick={openAssistant}>
+        <Icon name="spark" /> Assistant
       </button>
     ) : null,
     ttz: (
-      <button key="ttz" className="nav-item" onClick={() => { setTtzStart(null); setTtzOpen(true); }}>
-        <img src={ttzIcon} alt="" draggable={false} className="-mx-px h-[18px] w-[18px] shrink-0 rounded-[5px]" /> Talk to TheZ
-        {ttzUnread > 0 ? <span className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-cyan px-1 text-[11px] font-semibold text-[#04131c]" role="img" aria-label={`${ttzUnread} new ${ttzUnread === 1 ? "reply" : "replies"}`}>{ttzUnread}</span> : <span className="ml-auto text-[10.5px] text-ink-3">NEW</span>}
+      <button key="ttz" className="nav-item" onClick={() => openTtz(null)}>
+        <Icon name="chat" /> Talk to TheZ
+        {ttzUnread > 0 && (
+          <span className="count live ml-auto" role="img" aria-label={`${ttzUnread} new ${ttzUnread === 1 ? "reply" : "replies"}`}>
+            {ttzUnread}
+          </span>
+        )}
       </button>
     ),
-    installed: tabItem("installed", "Library", "box", updates || installed, updates ? "bg-mark text-[#1b1505]" : "bg-line-2 text-ink-2"),
-    downloads: tabItem("downloads", "Downloads", "download", active, "bg-cyan text-[#04131c]"),
-    settings: tabItem("settings", "Settings", "gear", 0, ""),
-    about: tabItem("about", "About", "info", updateWaiting ? 1 : 0, "bg-cyan text-[#04131c]"),
+    installed: tabItem("installed", "Library", "box", updates || present.length, updates > 0),
+    downloads: tabItem("downloads", "Downloads", "download", active, true),
+    settings: tabItem("settings", "Settings", "gear", 0, false),
+    about: tabItem("about", "About", "info", updateWaiting ? 1 : 0, true),
   };
   const sideOrder = blockOrder(settings.sidebar).filter((b) => !blockHidden(settings.sidebarHidden, b));
 
+  const shelf = filters.fav ? "Favorites" : (filters.cat ?? "Discover");
   const where = project
-    ? `${filters.fav ? "Favorites" : (filters.cat ?? "Discover")}  ›  ${project.title}`
+    ? [shelf, project.title]
     : tab === "browse"
-      ? filters.fav
-        ? "Favorites"
-        : (filters.cat ?? (filters.q ? `Search: ${filters.q}` : "Discover"))
-      : { installed: "Library", downloads: "Downloads", settings: "Settings", about: "About", browse: "Discover" }[tab];
-  const ownFrame = !settings.systemFrame || library.host.os === "macos";
-
+      ? [shelf, ...(filters.q ? [`“${filters.q}”`] : [])]
+      : [{ installed: "Library", downloads: "Downloads", settings: "Settings", about: "About" }[tab]];
+  const ownFrame = !settings.systemFrame || mac;
   const navKey = `${tab}|${openId ?? ""}|${filters.cat ?? ""}|${filters.fav}|${sideOrder.join(",")}`;
 
+  const key = (k: string) => (mac ? `⌘${k}` : `Ctrl ${k}`);
+  const nextTheme = document.documentElement.dataset.theme === "light" || (settings.theme === "system" && window.matchMedia("(prefers-color-scheme: light)").matches) ? "dark" : "light";
+  const commands: Command[] = [
+    ...(updates > 0 ? [{ id: "update-all", label: updates === 1 ? `Update ${updatable[0].title}` : `Update all ${updates} tools`, icon: "up", words: "upgrade", run: () => void updateAll(updatable.filter((p) => !isActive(jobs[p.id]))) }] : []),
+    { id: "check", label: "Check for updates", icon: "refresh", words: "refresh crawl websites", run: () => void api.refresh(true) },
+    { id: "discover", label: "Go to Discover", icon: "grid", keys: key("1"), words: "browse home catalogue", run: () => pickCategory(null) },
+    { id: "library", label: "Go to Library", icon: "box", keys: key("2"), words: "installed", run: () => go("installed") },
+    { id: "downloads", label: "Go to Downloads", icon: "download", keys: key("3"), words: "installs jobs", run: () => go("downloads") },
+    { id: "settings", label: "Open Settings", icon: "gear", keys: key(","), words: "preferences options", run: () => go("settings") },
+    ...(settings.assistantEnabled ? [{ id: "assistant", label: "Ask the assistant", icon: "spark", words: "ai chat help", run: openAssistant }] : []),
+    { id: "ttz", label: "Write to TheHolyOneZ", icon: "chat", words: "talk to thez support message bug", run: () => openTtz(null) },
+    { id: "theme", label: `Switch to the ${nextTheme} theme`, icon: nextTheme === "light" ? "sun" : "moon", words: "appearance colour color mode", run: () => save({ ...settings, theme: nextTheme }) },
+    { id: "view", label: settings.view === "list" ? "Show tools as cards" : "Show tools as a list", icon: settings.view === "list" ? "grid" : "rows", words: "layout density table", run: () => { setView(settings.view === "list" ? "grid" : "list"); pickCategory(filters.cat); } },
+    ...(admin?.supported ? [{ id: "admin", label: admin.unlocked ? "Lock administrator rights" : "Unlock administrator rights", icon: "lock", words: "sudo password root", run: toggleAdmin }] : []),
+    { id: "about", label: "About ZLauncher", icon: "info", words: "version license", run: () => go("about") },
+  ];
+
   return fx(
-    <Sparks>
-    <div className={`relative z-10 flex h-full flex-col ${ownFrame && library.host.os !== "macos" ? "frameless" : ""}`}>
+    <div className={`relative z-10 flex h-full flex-col ${ownFrame && !mac ? "frameless" : ""}`}>
       {ownFrame && <TitleBar os={library.host.os} where={where} admin={admin} onAdmin={toggleAdmin} update={updateWaiting ? selfUpdate : null} onUpdate={() => (selfUpdate?.state === "ready" && selfUpdate.canInstall ? api.selfUpdateInstall().catch(() => go("about")) : go("about"))} />}
-      {ownFrame && library.host.os !== "macos" && <ResizeEdges />}
+      {ownFrame && !mac && <ResizeEdges />}
       <div className="relative flex min-h-0 flex-1">
-      <FxLayer />
-      <aside className="fx-side flex w-[248px] shrink-0 flex-col gap-5 border-r border-line px-3.5 pt-4 pb-4">
+        <aside className="rail flex w-[236px] shrink-0 flex-col gap-4 border-r border-line px-2.5 pt-3 pb-3">
+          <label className="relative flex items-center">
+            <Icon name="search" className="pointer-events-none absolute left-2.5 !h-[15px] !w-[15px] text-ink-3" />
+            <input
+              ref={search}
+              className="input !h-[34px] w-full pr-8 pl-8 text-[13.5px]"
+              placeholder="Search tools"
+              aria-label="Search tools"
+              spellCheck={false}
+              value={filters.q}
+              onChange={(e) => {
+                setFilters({ ...filters, q: e.target.value });
+                setTab("browse");
+                setOpenId(null);
+              }}
+            />
+            {filters.q ? (
+              <button className="absolute right-1.5 grid h-6 w-6 place-items-center rounded-xs text-ink-3 hover:text-ink" title="Clear the search" onClick={() => setFilters({ ...filters, q: "" })}>
+                <Icon name="x" className="!h-3.5 !w-3.5" />
+              </button>
+            ) : (
+              <span className="kbd pointer-events-none absolute right-2">/</span>
+            )}
+          </label>
 
-        <label className="relative flex items-center">
-          <Icon name="search" className="pointer-events-none absolute left-3 text-ink-3" />
-          <input
-            ref={search}
-            className="input w-full pr-14 pl-9 text-[13.5px]"
-            placeholder="Search tools"
-            value={filters.q}
-            onChange={(e) => {
-              setFilters({ ...filters, q: e.target.value });
-              setTab("browse");
-              setOpenId(null);
-            }}
-          />
-          <span className="pointer-events-none absolute right-2.5 flex gap-0.5">
-            <span className="kbd">Ctrl</span>
-            <span className="kbd">K</span>
-          </span>
-        </label>
+          <nav className="nav-main relative flex flex-col gap-px">
+            <NavIndicator active={navKey} />
+            {sideOrder.map((b) => (
+              <Fragment key={b}>{blocks[b]}</Fragment>
+            ))}
+          </nav>
 
-        <nav className="nav-main relative flex flex-col gap-0.5">
-          <NavIndicator active={navKey} />
-          {sideOrder.map((b) => blocks[b])}
-        </nav>
+          <div className="scroll -mx-1 flex min-h-0 flex-1 flex-col gap-px px-1">
+            <div className="label px-2 pt-1 pb-1.5">Categories</div>
+            {counts.map(([c, n]) => (
+              <button key={c} className="nav-item !h-[30px]" aria-current={tab === "browse" && !openId && filters.cat === c} onClick={() => pickCategory(filters.cat === c && browsing ? null : c)}>
+                <span className="truncate">{c}</span>
+                <span className="count ml-auto">{n}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
 
-        <div className="scroll -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 px-1">
-          <div className="eyebrow px-2.5 pb-1.5">Categories</div>
-          {counts.map(([c, n]) => (
-            <button key={c} className="nav-item !h-8 text-[13.5px]" aria-current={tab === "browse" && !openId && filters.cat === c} onClick={() => pickCategory(filters.cat === c ? null : c)}>
-              <span className="truncate">{c}</span>
-              <span className="ml-auto font-mono text-[11px] text-ink-3">{n}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-2 rounded-xl border border-line px-3 py-2.5 text-[12px] text-ink-3">
-          {library.crawling ? (
-            <>
-              <div className="flex items-center justify-between">
-                <span>Checking websites</span>
-                <span className="font-mono">
-                  {library.crawling[0]}/{library.crawling[1]}
-                </span>
-              </div>
-              <div className="bar">
-                <i style={{ width: `${(library.crawling[0] / Math.max(library.crawling[1], 1)) * 100}%` }} />
-              </div>
-            </>
-          ) : library.catalogueError ? (
-            <div className="flex items-center gap-1.5 text-mark" title={library.catalogueError}>
-              <Icon name="warn" /> Offline · saved list
+        <main
+          ref={main}
+          className="scroll relative flex-1 [scrollbar-gutter:stable]"
+          onScroll={(e) => {
+            if (browseView) browseScroll.current = e.currentTarget.scrollTop;
+          }}
+        >
+          <StageLayer />
+          {library.projects.length === 0 ? (
+            <div className="relative grid h-full place-items-center">
+              {library.catalogueError ? (
+                <div className="page flex max-w-[46ch] flex-col items-center text-center">
+                  <ObjStill name="search" size={210} />
+                  <h1 className="display text-[24px]">The tool list didn't load</h1>
+                  <p className="mt-2 text-ink-2">ZLauncher couldn't reach zsync.eu. Check your connection, then try again.</p>
+                  <p className="selectable mt-2 font-mono text-[12px] text-ink-3">{library.catalogueError}</p>
+                  <button className="btn go mt-5" onClick={() => api.refresh(true)}>
+                    <Icon name="refresh" /> Try again
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-4 text-ink-2">
+                  <Mark size={40} />
+                  Loading the tool list from zsync.eu…
+                  <span className="bar indet w-40">
+                    <i />
+                  </span>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Up to date
-              </span>
-              <span>{ago(library.fetchedAt)}</span>
-            </div>
+            <>
+              <div {...parked(!browsing)}>
+                <Profiler id="Browse" onRender={onRender}>
+                  <Browse
+                    active={browsing}
+                    lib={library}
+                    jobs={jobs}
+                    hover={settings.hoverVideo}
+                    filters={filters}
+                    setFilters={setFilters}
+                    open={setOpenId}
+                    favorites={favorites}
+                    toggleFav={toggleFav}
+                    sort={(settings.sort as Sort) ?? "newest"}
+                    setSort={setSort}
+                    view={settings.view === "list" ? "list" : "grid"}
+                    setView={setView}
+                    categories={counts}
+                  />
+                </Profiler>
+              </div>
+              <div className="contents">
+                {project ? (
+                  <Profiler id="ProjectPage" onRender={onRender}>
+                    <ProjectPage key={project.id} p={project} lib={library} job={jobs[project.id]} back={() => setOpenId(null)} open={setOpenId} pickCategory={pickCategory} clearJob={clear} fav={favorites.includes(project.id)} toggleFav={() => toggleFav(project.id)} />
+                  </Profiler>
+                ) : tab === "browse" ? null : tab === "installed" ? (
+                  <Installed lib={library} jobs={jobs} open={setOpenId} discover={() => pickCategory(null)} />
+                ) : tab === "downloads" ? (
+                  <Downloads jobs={jobs} history={history} clear={clear} open={setOpenId} discover={() => pickCategory(null)} />
+                ) : tab === "about" ? (
+                  <AboutPage lib={library} update={selfUpdate} settings={settings} save={save} />
+                ) : (
+                  <SettingsPage lib={library} settings={settings} save={save} admin={admin} onAdmin={toggleAdmin} />
+                )}
+              </div>
+            </>
           )}
-          <button className="flex items-center gap-1.5 self-start hover:text-ink" onClick={() => api.refresh(true)}>
-            <Icon name="refresh" className={`!h-3.5 !w-3.5 ${library.crawling ? "spin" : ""}`} /> Check now
-          </button>
-        </div>
-      </aside>
-
-      <main
-        ref={main}
-        className="scroll relative flex-1 [scrollbar-gutter:stable]"
-        onScroll={(e) => {
-          if (browseView) browseScroll.current = e.currentTarget.scrollTop;
-        }}
-      >
-        {library.projects.length === 0 ? (
-          <div className="grid h-full place-items-center text-center text-ink-3">
-            {library.catalogueError ? (
-              <div className="flex flex-col items-center gap-2">
-                <Icon name="warn" className="!h-8 !w-8 text-mark" />
-                <p>Couldn't load the tool list from zsync.eu.</p>
-                <p className="font-mono text-[12px]">{library.catalogueError}</p>
-                <button className="btn mt-3" onClick={() => api.refresh(true)}>
-                  Try again
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center gap-3">
-                <img src={logo} alt="" className="h-10 w-10 animate-pulse" />
-                Loading the tool list from zsync.eu…
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            <div {...parked(!browsing)}>
-              <Profiler id="Browse" onRender={onRender}>
-              <Browse
-                active={browsing}
-                lib={library}
-                jobs={jobs}
-                hover={settings.hoverVideo}
-                filters={filters}
-                setFilters={setFilters}
-                open={setOpenId}
-                favorites={favorites}
-                toggleFav={toggleFav}
-                sort={(settings.sort as Sort) ?? "newest"}
-                setSort={setSort}
-              />
-              </Profiler>
-            </div>
-            {project ? (
-          <Profiler id="ProjectPage" onRender={onRender}>
-          <ProjectPage
-            key={project.id}
-            p={project}
-            lib={library}
-            job={jobs[project.id]}
-            back={() => setOpenId(null)}
-            clearJob={clear}
-            fav={favorites.includes(project.id)}
-            toggleFav={() => toggleFav(project.id)}
-          />
-          </Profiler>
-        ) : tab === "browse" ? null : tab === "installed" ? (
-          <Installed lib={library} jobs={jobs} open={setOpenId} />
-        ) : tab === "downloads" ? (
-          <Downloads jobs={jobs} history={history} lib={library} clear={clear} open={setOpenId} />
-        ) : tab === "about" ? (
-          <AboutPage lib={library} open={setOpenId} update={selfUpdate} settings={settings} save={save} />
-        ) : (
-          <SettingsPage lib={library} settings={settings} save={save} admin={admin} onAdmin={toggleAdmin} />
-        )}
-          </>
-        )}
-      </main>
-
+        </main>
       </div>
+      <StatusBar lib={library} jobs={jobs} updates={updates} openDownloads={() => go("downloads")} openLibrary={() => go("installed")} openPalette={() => setPaletteOpen(true)} mac={mac} />
       {navigating && <div className="navbar" aria-hidden />}
+      {ttzOpen && <TalkToZ key={ttzStart ?? "list"} start={ttzStart} close={() => { setTtzOpen(false); checkTtz(); }} titleBar={ownFrame} mac={mac} />}
+      {assistantOpen && <Assistant lib={library} jobs={jobs} close={() => setAssistantOpen(false)} openProject={(id) => { setAssistantOpen(false); go("browse"); setOpenId(id); }} openSettings={() => { setAssistantOpen(false); go("settings"); }} openChat={(id) => { setAssistantOpen(false); openTtz(id); }} admin={admin} requestAdmin={requestAssistantAdmin} settings={settings} save={save} titleBar={ownFrame} />}
       {adminOpen && (
         <AdminDialog
           askOnStart={settings.askAdminOnStart}
@@ -560,21 +589,9 @@ export default function App() {
           }}
         />
       )}
-      {ttzOpen && <TalkToZ key={ttzStart ?? "list"} start={ttzStart} close={() => { setTtzOpen(false); checkTtz(); }} titleBar={ownFrame} mac={library.host.os === "macos"} />}
-      {ttzReply && (
-        <div className="toast fixed right-5 bottom-5 z-[90] flex w-[340px] items-start gap-3 rounded-2xl p-3.5">
-          <img src={ttzIcon} alt="" className="h-8 w-8 shrink-0 rounded-full" />
-          <button className="min-w-0 flex-1 text-left" onClick={() => { setTtzStart(ttzReply.id); setTtzOpen(true); setTtzReply(null); }}>
-            <div className="font-semibold">TheHolyOneZ replied</div>
-            <div className="line-clamp-2 text-[12.5px] text-ink-2">{ttzReply.text}</div>
-          </button>
-          <button className="text-ink-3 hover:text-ink" title="Dismiss" onClick={() => setTtzReply(null)}><Icon name="x" /></button>
-        </div>
-      )}
-      {assistantOpen && <Assistant lib={library} jobs={jobs} close={() => setAssistantOpen(false)} openProject={(id) => { setAssistantOpen(false); go("browse"); setOpenId(id); }} openSettings={() => { setAssistantOpen(false); go("settings"); }} openChat={(id) => { setAssistantOpen(false); setTtzStart(id); setTtzOpen(true); }} admin={admin} requestAdmin={requestAssistantAdmin} settings={settings} save={save} titleBar={ownFrame} />}
-      <Toasts jobs={jobs} open={(id: string) => setOpenId(id)} onDismiss={(j: Job) => clear(j.projectId)} />
+      {paletteOpen && <Palette lib={library} jobs={jobs} commands={commands} mac={mac} close={() => setPaletteOpen(false)} open={(id) => { setAssistantOpen(false); setTtzOpen(false); setOpenId(id); }} />}
+      <Toasts jobs={jobs} open={(id: string) => setOpenId(id)} onDismiss={(j: Job) => clear(j.projectId)} reply={ttzReply} openReply={openTtz} dismissReply={() => setTtzReply(null)} />
       <Overlays />
-    </div>
-    </Sparks>,
+    </div>,
   );
 }

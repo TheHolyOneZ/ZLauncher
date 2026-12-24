@@ -1,6 +1,6 @@
 import React, { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api, TtzChat, TtzFile, TtzFileKind, TtzKind, TtzMessage, TtzPreview, TtzStaged, TtzState } from "../api";
-import ttzIcon from "../assets/ttz.png";
+import { Obj } from "./Obj";
 import profile from "../assets/theholyonez.jpg";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { FormatBar, formatKey, formatPaste } from "./ChatFormat";
@@ -267,12 +267,12 @@ export function TalkToZ({ close, titleBar, mac, start }: { close: () => void; ti
   const unreadable = !!chat && !chat.readable;
 
   return (
-    <div className={`assistant-scrim fixed inset-x-0 bottom-0 z-[80] grid place-items-center min-[1280px]:p-6 ${titleBar ? "top-11" : "top-0"}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={`assistant-scrim fixed inset-x-0 bottom-0 z-[80] grid place-items-center min-[1280px]:p-6 ${titleBar ? "top-10" : "top-0"}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section role="dialog" aria-modal="true" aria-labelledby="ttz-title" data-ready onKeyDown={onDialogKey}
-        className="assistant relative flex h-full w-full overflow-hidden bg-bg min-[1280px]:h-[min(860px,100%)] min-[1280px]:max-w-[1160px] min-[1280px]:rounded-[var(--r-lg)] min-[1280px]:border min-[1280px]:border-line-2 min-[1280px]:shadow-[var(--shadow)]">
+        className="assistant relative flex h-full w-full overflow-hidden bg-bg min-[1280px]:h-[min(860px,100%)] min-[1280px]:max-w-[1160px] min-[1280px]:rounded-[var(--r-l)] min-[1280px]:border min-[1280px]:border-line-2 min-[1280px]:shadow-[var(--shadow)]">
         <aside className="flex w-[260px] shrink-0 flex-col border-r border-line max-[880px]:hidden">
           <div className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line px-4">
-            <img src={ttzIcon} alt="" draggable={false} className="h-6 w-6 shrink-0 rounded-[6px]" />
+            <Icon name="chat" className="text-accent" />
             <span className="text-[14.5px] font-semibold">Talk to TheZ</span>
             {syncing && <Icon name="refresh" className="spin ml-auto !h-3.5 !w-3.5 text-ink-3" />}
           </div>
@@ -282,7 +282,7 @@ export function TalkToZ({ close, titleBar, mac, start }: { close: () => void; ti
             </button>
           </div>
           <nav className="scroll min-h-0 flex-1 px-2 pt-1 pb-3">
-            {!st && [0, 1, 2].map((i) => <div key={i} className="skeleton mx-2.5 my-2 h-4 rounded-[var(--r-sm)]" style={{ width: `${70 - i * 12}%` }} />)}
+            {!st && [0, 1, 2].map((i) => <div key={i} className="skeleton mx-2.5 my-2 h-4 rounded-[var(--r-s)]" style={{ width: `${70 - i * 12}%` }} />)}
             {st?.chats.map((c) => (
               <div key={c.id} className={`assistant-chat group/chat ${c.id === sel ? "on" : ""}`}>
                 <button className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2.5 text-left" onClick={() => setSel(c.id)} title={titleOf(c)}>
@@ -294,7 +294,7 @@ export function TalkToZ({ close, titleBar, mac, start }: { close: () => void; ti
                       {c.anonymous && <> · anonymous</>}
                     </span>
                   </span>
-                  <span className={`pr-2 font-mono text-[11px] ${c.unread ? "text-cyan" : "text-ink-3"} ${c.readable ? "group-hover/chat:hidden group-focus-within/chat:hidden" : ""}`}>
+                  <span className={`pr-2 font-mono text-[11px] ${c.unread ? "text-accent" : "text-ink-3"} ${c.readable ? "group-hover/chat:hidden group-focus-within/chat:hidden" : ""}`}>
                     {c.unread ? "new" : shortAgo(when(c.lastAt))}
                   </span>
                 </button>
@@ -332,7 +332,7 @@ export function TalkToZ({ close, titleBar, mac, start }: { close: () => void; ti
               <div ref={scroller} className="scroll min-h-0 flex-1 px-6" aria-live="polite">
                 <div className="mx-auto flex w-full max-w-[720px] flex-col pt-6 pb-6">
                   {threadError ? <p className="ttz-banner mx-0">{threadError}</p>
-                    : !thread ? [0, 1, 2].map((i) => <div key={i} className={`skeleton my-2 h-10 rounded-[var(--r-md)] ${i % 2 ? "self-end" : ""}`} style={{ width: `${55 - i * 8}%` }} />)
+                    : !thread ? [0, 1, 2].map((i) => <div key={i} className={`skeleton my-2 h-10 rounded-[var(--r-m)] ${i % 2 ? "self-end" : ""}`} style={{ width: `${55 - i * 8}%` }} />)
                       : <Messages chat={thread.id} open={open} messages={thread.messages} anonymousAs={chat?.anonymous ? chat.name : undefined} replaced={replaced} />}
                 </div>
               </div>
@@ -385,7 +385,7 @@ function Account({ st, signing, signIn, signOut }: { st: TtzState | null; signin
   if (signing) {
     return (
       <div className="ttz-account">
-        <Icon name="refresh" className="spin !h-4 !w-4 text-cyan" />
+        <Icon name="refresh" className="spin !h-4 !w-4 text-accent" />
         <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-ink-2">Finish signing in in your browser</span>
         <button className="assistant-link" onClick={() => api.ttzCancelSignIn()}>Cancel</button>
       </div>
@@ -573,7 +573,7 @@ function FileCard({ chat, file }: { chat: string; file: TtzFile }) {
       {problem && <p className="border-t border-line px-3 py-2 text-[12px] text-bad">{problem}</p>}
       {saved && (
         <p className="flex items-center gap-1.5 border-t border-line px-3 py-1.5 text-[12px] text-ink-3">
-          <Icon name="check" className="!h-3.5 !w-3.5 text-ok" /> Saved to Downloads
+          <Icon name="check" className="!h-3.5 !w-3.5 text-accent" /> Saved to Downloads
           <button className="assistant-link ml-auto" onClick={() => api.reveal(saved).catch(fail)}>Show in folder</button>
         </p>
       )}
@@ -616,10 +616,9 @@ function NewChat({ st, signing, signIn, created }: { st: TtzState | null; signin
     <div className="scroll min-h-0 flex-1 px-6">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-[640px] flex-col gap-5 py-8">
         <div>
-          <img src={ttzIcon} alt="" draggable={false} className="mb-4 h-11 w-11 rounded-xl" />
-          <div className="eyebrow mb-3"><b>Talk to TheZ</b> · end-to-end encrypted</div>
-          <h3 className="display text-[38px] leading-[1.08]">A direct line to TheHolyOneZ</h3>
-          <p className="mt-1.5 max-w-[58ch] text-[13.5px] text-ink-2">Bugs, ideas, requests, or just hi. It goes straight to TheHolyOneZ, the developer of every ZSync tool, encrypted on this computer so only he can read it.</p>
+          <Obj name="chat" size={150} intro turnWith="section" className="-mt-4 mb-1 -ml-3" />
+          <h3 className="display text-[34px] leading-[1.08]">A direct line to TheHolyOneZ</h3>
+          <p className="mt-2 max-w-[58ch] text-[13.5px] text-ink-2">Bugs, ideas, requests, or just hi. It goes straight to TheHolyOneZ, the developer of every ZSync tool, encrypted on this computer so only he can read it.</p>
         </div>
         {st?.open === false && <div className="ttz-banner mx-0"><Icon name="warn" /> TalkToZ isn't taking new chats right now. Try again later.</div>}
 

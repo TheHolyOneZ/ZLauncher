@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Toggle } from "./Controls";
 import { Icon } from "./Icon";
+import { Obj } from "./Obj";
 
 export function AdminDialog({
   askOnStart,
@@ -49,42 +50,41 @@ export function AdminDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-[rgba(4,6,12,.72)] p-6" onMouseDown={(e) => e.target === e.currentTarget && done(false)}>
-      <div role="dialog" aria-modal="true" aria-labelledby="admin-title" className="page card w-full max-w-[520px] overflow-hidden shadow-[var(--shadow)]">
-        <div className="relative p-7 pb-5">
-          <div className="glow -top-24 -right-24 h-64 w-64 [--glow:color-mix(in_srgb,var(--cyan)_16%,transparent)]" />
-          <span className="relative grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-cyan/25 to-violet/25 text-cyan ring-1 ring-cyan/25">
-            <Icon name="lock" className="!h-5 !w-5" />
-          </span>
-          <h2 id="admin-title" className="relative mt-4 text-[22px] font-bold">
-            Allow installs for this session?
-          </h2>
-          <p className="relative mt-2 text-[14px] leading-relaxed text-ink-2">
-            Installing and removing apps the way your Linux expects (through its package manager) needs administrator rights. Enter your password once
-            and the launcher won't have to ask again until you close it.
-          </p>
-          <ul className="relative mt-4 flex flex-col gap-2 text-[13.5px] text-ink-2">
+    <div className="scrim fixed inset-0 z-[91] grid place-items-center p-6" onMouseDown={(e) => e.target === e.currentTarget && done(false)}>
+      <div role="dialog" aria-modal="true" aria-labelledby="admin-title" className="dialog w-full max-w-[540px] overflow-hidden">
+        <div className="p-7 pb-6">
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <h2 id="admin-title" className="wide text-[23px] leading-[1.2] font-semibold tracking-[-.02em]">
+                Allow installs for this session?
+              </h2>
+              <p className="mt-2 text-[14px] leading-[1.6] text-ink-2">Your Linux installs apps through its package manager, and that needs administrator rights. Enter your password once and the launcher won't ask again until you close it.</p>
+            </div>
+            <Obj name="security" size={148} intro className="-my-4 -mr-3" />
+          </div>
+          <ul className="mt-5 flex flex-col gap-2 text-[13px] leading-[1.5] text-ink-2">
             {[
-              ["shield", "Your password goes straight to sudo, the system's own tool. The launcher never stores it or sends it anywhere."],
-              ["box", "It is only used for the installs and removals you start."],
-              ["lock", "It ends when you close the launcher, or earlier with the lock in the title bar."],
-              ["check", "AppImages never need it. You can also skip this and get the system prompt each time."],
-            ].map(([icon, text]) => (
+              "Your password goes straight to sudo. The launcher never stores it or sends it anywhere.",
+              "It is only used for installs and removals you start.",
+              "It ends when you close the launcher, or earlier with the lock in the title bar.",
+              "AppImages never need it. Skip this and you get the system prompt each time instead.",
+            ].map((text) => (
               <li key={text} className="flex gap-2.5">
-                <Icon name={icon} className="mt-[3px] !h-[15px] !w-[15px] shrink-0 text-cyan" />
+                <Icon name="check" className="mt-[3px] !h-[14px] !w-[14px] text-ink-3" />
                 <span>{text}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-line bg-bg-2/60 px-7 py-5">
+        <div className="flex flex-col gap-3 border-t border-line bg-bg-2 px-7 py-5">
           <div className="flex gap-2">
             <input
               ref={input}
               type="password"
               className="input flex-1"
               placeholder="Your password"
+              aria-label="Your password"
               autoComplete="current-password"
               value={password}
               disabled={busy}
@@ -92,17 +92,17 @@ export function AdminDialog({
               onKeyDown={(e) => e.key === "Enter" && unlock()}
             />
             <button className="btn go" disabled={!password || busy} onClick={unlock}>
-              {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#04131c]/30 border-t-[#04131c]" /> : <Icon name="lock" />}
+              <Icon name={busy ? "refresh" : "lock"} className={busy ? "spin" : ""} />
               Unlock
             </button>
           </div>
-          {error && <div className="text-[13px] text-bad">{error}</div>}
+          {error && <div role="alert" className="text-[13px] text-bad">{error}</div>}
           <div className="flex items-center gap-3">
             <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-3">
               <Toggle on={askOnStart} onChange={setAskOnStart} label="Ask when the launcher starts" />
               Ask when the launcher starts
             </label>
-            <button className="btn sm ml-auto" onClick={() => done(false)}>
+            <button className="btn quiet ml-auto" onClick={() => done(false)}>
               Not now
             </button>
           </div>

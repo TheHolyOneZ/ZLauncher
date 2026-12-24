@@ -1,14 +1,13 @@
 import { FormEvent, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AdminStatus, api, AssistantAction, AssistantConversation, AssistantPart, AssistantProgress, AssistantTurn, bytes, Job, Library, Project, Settings, TtzDraft } from "../api";
+import { AdminStatus, api, AssistantAction, AssistantConversation, AssistantPart, AssistantProgress, AssistantTurn, bytes, copyText, Job, Library, Project, Settings, TtzDraft } from "../api";
 import { Icon } from "./Icon";
 import { Action, Progress } from "./Action";
 import { Markdown } from "./Markdown";
 import { isActive } from "../state";
 import { uninstall } from "./projectMenu";
 import { fail } from "./Overlays";
-import assistantIcon from "../assets/assistant.png";
-import assistantGlyph from "../assets/assistant-glyph.png";
-import ttzIcon from "../assets/ttz.png";
+import { Obj } from "./Obj";
+import { Picture } from "./Picture";
 
 type Message = AssistantTurn;
 type LivePart = AssistantPart & { startedAt?: number };
@@ -21,22 +20,6 @@ const projectPayload = (lib: Library) => lib.projects.map((p) => ({ id: p.id, ti
 
 const canBuild = (p: Project, os: string) =>
   p.links.some((l) => /^https?:\/\/github\.com\/[^/]+\/[^/]+/.test(l.url)) && (p.artifacts.length === 0 || p.artifacts.some((a) => a.os === os)) && os !== "android" && os !== "ios";
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    if (!ok) throw new Error("copy failed");
-  }
-}
 function titleFrom(text: string) {
   let title = "";
   for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -417,12 +400,12 @@ export function Assistant({ lib, jobs, close, openProject, openSettings, openCha
   );
 
   return (
-    <div className={`assistant-scrim fixed inset-x-0 bottom-0 z-[80] grid place-items-center min-[1280px]:p-6 ${titleBar ? "top-11" : "top-0"}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={`assistant-scrim fixed inset-x-0 bottom-0 z-[80] grid place-items-center min-[1280px]:p-6 ${titleBar ? "top-10" : "top-0"}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section role="dialog" aria-modal="true" aria-labelledby="assistant-title" data-ready={ready || undefined} onKeyDown={onDialogKey}
-        className="assistant relative flex h-full w-full overflow-hidden bg-bg min-[1280px]:h-[min(860px,100%)] min-[1280px]:max-w-[1160px] min-[1280px]:rounded-[var(--r-lg)] min-[1280px]:border min-[1280px]:border-line-2 min-[1280px]:shadow-[var(--shadow)]">
+        className="assistant relative flex h-full w-full overflow-hidden bg-bg min-[1280px]:h-[min(860px,100%)] min-[1280px]:max-w-[1160px] min-[1280px]:rounded-[var(--r-l)] min-[1280px]:border min-[1280px]:border-line-2 min-[1280px]:shadow-[var(--shadow)]">
         <aside className="flex w-[248px] shrink-0 flex-col border-r border-line max-[880px]:hidden">
           <div className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line px-[18px]">
-            <img src={assistantGlyph} alt="" draggable={false} className="h-6 w-6 shrink-0" />
+            <Icon name="spark" className="text-accent" />
             <span className="text-[14.5px] font-semibold">Assistant</span>
           </div>
           {list}
@@ -435,7 +418,7 @@ export function Assistant({ lib, jobs, close, openProject, openSettings, openCha
               {history && (
                 <>
                   <div className="fixed inset-0 z-10" onMouseDown={() => setHistory(false)} />
-                  <div className="ctx absolute top-9 left-0 z-20 flex max-h-[60vh] w-[280px] flex-col overflow-hidden rounded-[var(--r-md)] border border-line-2 bg-card shadow-[var(--shadow)]">{list}</div>
+                  <div className="ctx absolute top-9 left-0 z-20 flex max-h-[60vh] w-[280px] flex-col overflow-hidden rounded-[var(--r-m)] border border-line-2 bg-card shadow-[var(--shadow)]">{list}</div>
                 </>
               )}
             </div>
@@ -457,12 +440,11 @@ export function Assistant({ lib, jobs, close, openProject, openSettings, openCha
             }}>
               {empty ? (
                 <div className="mx-auto flex h-full w-full max-w-[720px] flex-col justify-end pb-5">
-                  <img src={assistantIcon} alt="" draggable={false} className="mb-4 h-11 w-11" />
-                  <div className="eyebrow mb-3"><b>Assistant</b> · {lib.projects.length} tools it can reach</div>
-                  <h3 className="display text-[38px] leading-[1.08]">Describe the job. I’ll find the tool.</h3>
-                  <p className="mt-1.5 text-[13px] text-ink-2">
-                    {updates > 0 && <><span className="text-[var(--mark-ink)]">{updates} {updates === 1 ? "update" : "updates"} waiting</span> · </>}
-                    {installedCount} installed · {lib.projects.length} in the catalogue. Nothing changes without your OK.
+                  <Obj name="assistant" size={176} intro turnWith="section" className="mb-2 -ml-4" />
+                  <h3 className="display text-[34px] leading-[1.08]">Describe the job. I’ll find the tool.</h3>
+                  <p className="mt-2 text-[13.5px] text-ink-2">
+                    {updates > 0 && <><span className="text-accent">{updates} {updates === 1 ? "update" : "updates"} waiting</span>, </>}
+                    {installedCount} installed, {lib.projects.length} in the catalogue. Nothing changes without your OK.
                   </p>
                   <div className="mt-4 flex flex-col">
                     {suggestions.map((s) => (
@@ -504,7 +486,7 @@ export function Assistant({ lib, jobs, close, openProject, openSettings, openCha
         </div>
 
         {deleted && (
-          <div className="toast absolute bottom-4 left-4 z-30 flex items-center gap-3 rounded-[var(--r-md)] py-2 pr-2 pl-3.5 text-[13px]" role="status">
+          <div className="toast absolute bottom-4 left-4 z-30 flex items-center gap-3 rounded-[var(--r-m)] py-2 pr-2 pl-3.5 text-[13px]" role="status">
             <span className="max-w-[220px] truncate">Deleted “{deleted.title}”</span>
             <button className="assistant-link" onClick={undoDelete}>Undo</button>
           </div>
@@ -525,7 +507,7 @@ function ChatList({ chats, chatId, empty, busyChat, loading, mac, newChat, selec
         </button>
       </div>
       <nav className="scroll min-h-0 flex-1 px-2 pt-1 pb-3">
-        {loading && chats.length === 0 && [0, 1, 2].map((i) => <div key={i} className="skeleton mx-2.5 my-2 h-4 rounded-[var(--r-sm)]" style={{ width: `${70 - i * 12}%` }} />)}
+        {loading && chats.length === 0 && [0, 1, 2].map((i) => <div key={i} className="skeleton mx-2.5 my-2 h-4 rounded-[var(--r-s)]" style={{ width: `${70 - i * 12}%` }} />)}
         {chats.map((c) => {
           const group = dayGroup(c.updatedAt);
           const header = labelled && group !== lastGroup ? group : null;
@@ -603,7 +585,7 @@ function AssistantMessage({ chatId, openChat, m, model, retry, lib, jobs, projec
       )}
       {(m.content || m.stopped) && (
         <div className="-mt-1.5 -ml-1.5 flex h-6 items-center gap-2 font-mono text-[11px] text-ink-3 opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100">
-          {m.content && <button className="assistant-ghost !h-6 !w-6" onClick={copy} title={copied ? "Copied" : "Copy"} aria-label="Copy answer"><Icon name={copied ? "check" : "copy"} className={copied ? "text-ok" : ""} /></button>}
+          {m.content && <button className="assistant-ghost !h-6 !w-6" onClick={copy} title={copied ? "Copied" : "Copy"} aria-label="Copy answer"><Icon name={copied ? "check" : "copy"} className={copied ? "text-accent" : ""} /></button>}
           {m.stopped && <span className="inline-flex items-center gap-1"><Icon name="stop" className="!h-3 !w-3" />stopped</span>}
           {m.elapsedMs ? <span>{duration(m.elapsedMs)}</span> : null}
           {m.model && m.model !== model && <span>{m.model}</span>}
@@ -722,7 +704,7 @@ function TtzDraftCard({ chatId, draft, openChat }: { chatId: string; draft: TtzD
   if (done) {
     return (
       <div className="ttz-draft flex items-center gap-2 text-[13px] text-ink-2">
-        <Icon name={done === "done" ? "check" : "x"} className={`!h-4 !w-4 ${done === "done" ? "text-ok" : "text-ink-3"}`} />
+        <Icon name={done === "done" ? "check" : "x"} className={`!h-4 !w-4 ${done === "done" ? "text-accent" : "text-ink-3"}`} />
         {done === "done" ? label.done : "Draft dropped"}
         {done === "done" && target && <button className="assistant-link ml-auto" onClick={() => openChat(target)}>Open chat</button>}
       </div>
@@ -731,7 +713,7 @@ function TtzDraftCard({ chatId, draft, openChat }: { chatId: string; draft: TtzD
   return (
     <div className="ttz-draft flex flex-col gap-2.5">
       <div className="flex min-w-0 items-center gap-2">
-        <img src={ttzIcon} alt="" className="h-5 w-5 shrink-0 rounded-[5px]" />
+        <Icon name="chat" className="text-accent" />
         <span className="min-w-0 truncate text-[13.5px] font-semibold">{label.title}</span>
         <span className="ttz-pill ml-auto shrink-0"><Icon name="lock" /> {draft.who}</span>
       </div>
@@ -830,7 +812,7 @@ function Poster({ p }: { p: Project }) {
   const poster = p.video?.poster;
   return (
     <span className="assistant-poster">
-      {poster && !broken ? <img src={poster} alt="" loading="lazy" onError={() => setBroken(true)} /> : <span>{p.title.replace(/^Z(?=[A-Z])/, "").slice(0, 1)}</span>}
+      {poster && !broken ? <Picture src={poster} onMissing={() => setBroken(true)} /> : <span>{p.title.replace(/^Z(?=[A-Z])/, "").slice(0, 1)}</span>}
     </span>
   );
 }
@@ -870,7 +852,7 @@ function ProjectCard({ p, lib, job, open, run }: { p: Project; lib: Library; job
       <>
         <span className="block truncate text-[14.5px] font-semibold">{p.title}</span>
         <span className="block truncate text-[12px] text-ink-3">
-          <span className={status.tone ? "text-[var(--mark-ink)]" : ""}>{status.text}</span>
+          <span className={status.tone ? "text-[var(--warn)]" : ""}>{status.text}</span>
           {[p.version ? `v${p.version}` : null, p.category].filter(Boolean).map((t) => ` · ${t}`).join("")}
         </span>
       </>

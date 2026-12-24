@@ -31,7 +31,7 @@ function render(md: string): ReactNode[] {
   const flush = () => {
     if (list.length) {
       blocks.push(
-        <ul key={`l${blocks.length}`} className="flex list-disc flex-col gap-1 pl-5 marker:text-cyan">
+        <ul key={`l${blocks.length}`} className="flex list-disc flex-col gap-1 pl-5 marker:text-ink-3">
           {list.map((li, i) => (
             <li key={i}>{inline(li)}</li>
           ))}
@@ -69,26 +69,31 @@ function when(d: string | null): string | null {
   return Number.isNaN(t) ? d : new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
 
+export function Notes({ text }: { text: string }) {
+  return <div className="flex flex-col gap-2">{render(text)}</div>;
+}
+
 export function WhatsNew({ notes, version, released }: { notes: string | null; version: string | null; released: string | null }) {
   const [open, setOpen] = useState(false);
   if (!notes) return null;
   const long = notes.length > 420 || notes.split("\n").length > 8;
   return (
-    <section className="card relative overflow-hidden p-5">
-      <div className="glow -top-24 -right-24 h-72 w-72 [--glow:color-mix(in_srgb,var(--cyan)_14%,transparent)]" />
-      <div className="mb-3 flex items-baseline gap-3">
-        <h3 className="text-[17px] font-bold">What's new{version ? ` in ${version}` : ""}</h3>
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline gap-3">
+        <h2 className="text-[17px] font-semibold">What's new{version ? ` in ${version}` : ""}</h2>
         {when(released) && <span className="text-[12.5px] text-ink-3">{when(released)}</span>}
       </div>
-      <div className={`selectable relative flex flex-col gap-2 text-[14px] leading-[1.65] text-ink-2 ${long && !open ? "max-h-40 overflow-hidden" : ""}`}>
-        {render(notes)}
-        {long && !open && <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-card to-transparent" />}
+      <div className="card overflow-hidden px-5 py-4">
+        <div className={`selectable relative text-[14px] leading-[1.65] text-ink-2 ${long && !open ? "max-h-40 overflow-hidden" : ""}`}>
+          <Notes text={notes} />
+          {long && !open && <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-card to-transparent" />}
+        </div>
+        {long && (
+          <button className="mt-2 text-[13px] font-medium text-accent hover:underline" onClick={() => setOpen(!open)}>
+            {open ? "Show less" : "Show all of it"}
+          </button>
+        )}
       </div>
-      {long && (
-        <button className="mt-2 text-[13px] text-cyan hover:underline" onClick={() => setOpen(!open)}>
-          {open ? "Show less" : "Show all"}
-        </button>
-      )}
     </section>
   );
 }

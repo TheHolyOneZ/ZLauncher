@@ -5,9 +5,12 @@ mod assistant;
 mod build;
 mod github;
 mod notify;
+mod pictures;
 mod self_update;
 mod ttz;
 mod ttz_files;
+#[cfg(target_os = "linux")]
+mod webview;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -305,7 +308,11 @@ async fn set_settings(
 async fn clear_cache(app: tauri::AppHandle, state: State<'_, Shared>) -> Res<()> {
     let st = state.inner().clone();
     let s2 = st.clone();
-    off_main(move || s2.store.clear_crawls().map_err(|e| e.to_string())).await??;
+    off_main(move || {
+        let _ = std::fs::remove_dir_all(&s2.pictures);
+        s2.store.clear_crawls().map_err(|e| e.to_string())
+    })
+    .await??;
     tauri::async_runtime::spawn(app::refresh(app, st, true));
     Ok(())
 }
@@ -349,6 +356,9 @@ fn main() {
         .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "warn,zlauncher=info".into()))
         .init();
 
+    #[cfg(target_os = "linux")]
+    webview::paint_whole_frames();
+
     let mut builder = tauri::Builder::default();
     let single = !(cfg!(debug_assertions) && std::env::var("ZL_DEV_MULTI").as_deref() == Ok("1"));
     if single {
@@ -364,6 +374,13 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol(pictures::SCHEME, |ctx, request, responder| {
+            let state = ctx.app_handle().try_state::<Shared>().map(|s| s.inner().clone());
+            let path = request.uri().path().to_string();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(pictures::serve(state, path).await);
+            });
+        })
         .manage(self_update::SelfUpdate::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {

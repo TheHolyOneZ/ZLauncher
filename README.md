@@ -16,14 +16,15 @@ Browse the whole [zsync.eu](https://zsync.eu/) catalogue, install any tool with 
 
 ## What it does
 
-- **The whole catalogue.** Every tool from zsync.eu, live from the site: search, filter by system and category, favorites, promo videos.
+- **The whole catalogue.** Every tool from zsync.eu, live from the site: search, filter by system and category, favorites, promo videos, as cards or as a compact list. Tool pictures are kept on your computer, so they load fast and show offline too.
+- **Built for the keyboard.** `Ctrl K` finds any tool or command, `Ctrl Enter` installs, opens or updates it from there. `/` searches, `Ctrl 1` to `Ctrl 3` switch pages, `Esc` goes back.
 - **Finds the right download.** Each tool's homepage, release manifests, checksum lists and GitHub releases are read to find its installers, and the one for your system and processor is picked.
 - **Installs properly.**
   - Windows: the tool's own setup runs silently, or its `.msi`.
   - macOS: the `.dmg` is opened and the app copied to Applications.
   - Linux: a native `.deb` or `.rpm` where the distro takes it; on Arch and friends, a real pacman package converted from the `.deb`; AppImages everywhere.
   - Menu entries come with it, and a desktop shortcut only if you want one (on Windows also when the tool's own setup would add one anyway).
-- **Updates.** New versions show up in the Library with their release notes. You can update one tool or all of them, and get notifications. Installs and updates take turns, so the package manager is never asked to do two things at once.
+- **Updates.** New versions show up in the Library with their release notes. You can read what changed first, update one tool or all of them, and get notifications. Installs and updates take turns, so the package manager is never asked to do two things at once.
 - **Checked downloads.** Downloads are resumable and checked against SHA-256 checksums before anything is installed.
 - **Finds existing installs.** Tools installed before by hand are found in the system's package database, registry or Applications folder. On Arch that includes AUR packages (`name-bin`, `name-git`, `name-appimage`), which are left to your AUR helper to update.
 - **Build from source.** Tauri tools can be cloned from GitHub and built locally, with a check of what the system needs first.

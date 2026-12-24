@@ -22,8 +22,7 @@ export function NavIndicator({ active }: { active: string }) {
         placed.current = true;
         return;
       }
-      gsap.to(el, { ...to, duration: 0.55, ease: "expo.out", force3D: true, overwrite: true });
-      gsap.fromTo(el, { scaleX: 0.94 }, { scaleX: 1, duration: 0.5, ease: "back.out(2.4)" });
+      gsap.to(el, { ...to, duration: 0.42, ease: "expo.out", force3D: true, overwrite: true });
     },
     { dependencies: [active, motion] },
   );

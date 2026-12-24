@@ -1,24 +1,32 @@
 import { SidebarBlocks } from "../components/SidebarBlocks";
-import assistantGlyph from "../assets/assistant-glyph.png";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AdminStatus, api, ago, AssistantProvider, bytes, canPlayVideo, DeviceCode, GithubStatus, Library, Settings, TtzState } from "../api";
 import { Segmented, Select, Toggle } from "../components/Controls";
 import { Icon } from "../components/Icon";
 import { ask, fail } from "../components/Overlays";
-import assistantIcon from "../assets/assistant.png";
-import ttzIcon from "../assets/ttz.png";
+import { Obj, ObjName } from "../components/Obj";
 
-function Section({ icon, img, title, note, children }: { icon?: string; img?: string; title: string; note: string; children: ReactNode }) {
+const SECTIONS = [
+  { id: "appearance", label: "Appearance" },
+  { id: "sidebar", label: "Sidebar" },
+  { id: "installing", label: "Installing" },
+  { id: "updates", label: "Updates" },
+  { id: "assistant", label: "AI assistant" },
+  { id: "ttz", label: "Talk to TheZ" },
+  { id: "github", label: "GitHub" },
+  { id: "storage", label: "Storage" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+function Section({ id, title, note, obj, children }: { id: SectionId; title: string; note: string; obj?: ObjName; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-3 px-1">
-        {img ? <img src={img} alt="" draggable={false} className="h-8 w-8 shrink-0" /> : (
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-cyan/20 to-violet/20 text-cyan ring-1 ring-cyan/20">
-            <Icon name={icon ?? ""} className="!h-[15px] !w-[15px]" />
-          </span>
-        )}
-        <h2 className="text-[17px] font-medium">{title}</h2>
-        <span className="truncate text-[13px] text-ink-3">{note}</span>
+    <section id={`set-${id}`} data-section={id} className="flex scroll-mt-6 flex-col gap-3">
+      <div className="flex items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-semibold">{title}</h2>
+          <p className="mt-0.5 text-[13px] text-ink-3">{note}</p>
+        </div>
+        {obj && <Obj name={obj} size={76} turnWith="section" className="-my-3" />}
       </div>
       <div className="card divide-y divide-line overflow-visible">{children}</div>
     </section>
@@ -27,52 +35,98 @@ function Section({ icon, img, title, note, children }: { icon?: string; img?: st
 
 function Row({ title, note, children, stack = false, tight = false }: { title: string; note?: ReactNode; children: ReactNode; stack?: boolean; tight?: boolean }) {
   return (
-    <div className={`flex ${tight ? "gap-2" : "gap-5"} px-5 py-4 ${stack ? "flex-col" : "items-center"}`}>
+    <div className={`flex ${tight ? "gap-2" : stack ? "gap-3" : "gap-6"} px-4 py-3.5 ${stack ? "flex-col" : "items-center"}`}>
       <div className="min-w-0 flex-1">
-        <div className="text-[14.5px] font-semibold">{title}</div>
-        {note && <div className="mt-0.5 text-[13px] leading-snug text-ink-3">{note}</div>}
+        <div className="text-[14px] font-semibold">{title}</div>
+        {note && <div className="mt-0.5 max-w-[68ch] text-[13px] leading-[1.5] text-ink-3">{note}</div>}
       </div>
       <div className={stack ? "" : "shrink-0"}>{children}</div>
     </div>
   );
 }
 
-function ThemeCard({ kind, on, pick }: { kind: Settings["theme"]; on: boolean; pick: () => void }) {
-  const swatch = (bg: string, card: string, ink: string) => (
-    <div className="flex h-full w-full flex-col gap-1.5 p-2.5" style={{ background: bg }}>
-      <div className="flex gap-1.5">
-        <span className="h-1.5 w-6 rounded-full" style={{ background: ink, opacity: 0.8 }} />
-        <span className="h-1.5 w-3 rounded-full" style={{ background: "#3fc6fb" }} />
-      </div>
-      <div className="grid flex-1 grid-cols-3 gap-1.5">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="rounded-[4px]" style={{ background: card }} />
-        ))}
-      </div>
-    </div>
-  );
-  const dark = swatch("#0b0e16", "#1a2133", "#e9edf5");
-  const light = swatch("#f4f1ea", "#fbf9f4", "#1b1f2c");
+function SectionNav({ root }: { root: React.RefObject<HTMLElement | null> }) {
+  const [at, setAt] = useState<SectionId>("appearance");
+  const until = useRef(0);
+  useEffect(() => {
+    const scroller = root.current?.closest("main");
+    if (!scroller) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      if (performance.now() < until.current) return;
+      const line = scroller.getBoundingClientRect().top + 140;
+      const all = [...scroller.querySelectorAll<HTMLElement>("[data-section]")];
+      const end = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      const hit = end ? all[all.length - 1] : (all.filter((s) => s.getBoundingClientRect().top <= line).pop() ?? all[0]);
+      if (hit) setAt(hit.dataset.section as SectionId);
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(read);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [root]);
+  const go = (id: SectionId) => {
+    setAt(id);
+    until.current = performance.now() + 900;
+    document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: document.documentElement.dataset.fx === "full" ? "smooth" : "auto", block: "start" });
+  };
   return (
-    <button
-      type="button"
-      onClick={pick}
-      aria-pressed={on}
-      className={`group flex flex-col gap-2 rounded-xl p-1.5 transition-all ${on ? "bg-hi ring-2 ring-cyan" : "ring-1 ring-line hover:ring-line-2"}`}
-    >
-      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg">
+    <nav aria-label="Settings sections" className="sticky top-6 flex flex-col gap-px max-lg:hidden">
+      {SECTIONS.map((s) => (
+        <button key={s.id} className="nav-item !h-[31px]" aria-current={at === s.id} onClick={() => go(s.id)}>
+          {s.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+const SWATCH = {
+  dark: { bg: "#0b0c0e", rail: "#101215", card: "#1c1f23", ink: "#eef0f3", dim: "#5c626c", accent: "#4fc1f7" },
+  light: { bg: "#eceef1", rail: "#e3e6ea", card: "#ffffff", ink: "#14171b", dim: "#a2a8b1", accent: "#086a9f" },
+};
+
+function Preview({ kind }: { kind: "dark" | "light" }) {
+  const c = SWATCH[kind];
+  return (
+    <svg viewBox="0 0 160 96" preserveAspectRatio="xMinYMin slice" className="block h-full w-full" aria-hidden>
+      <rect width="160" height="96" fill={c.bg} />
+      <rect width="36" height="96" fill={c.rail} />
+      {[14, 24, 34, 44].map((y, i) => (
+        <rect key={y} x="7" y={y} width={i === 0 ? 22 : 17} height="3.5" rx="1.5" fill={i === 0 ? c.ink : c.dim} />
+      ))}
+      <rect x="46" y="13" width="40" height="6" rx="2" fill={c.ink} />
+      <rect x="46" y="24" width="28" height="3.5" rx="1.5" fill={c.dim} />
+      <rect x="46" y="33" width="18" height="7" rx="2" fill={c.accent} />
+      <rect x="100" y="12" width="52" height="30" rx="3" fill={c.card} />
+      {[46, 83, 120].map((x) => (
+        <rect key={x} x={x} y="52" width="32" height="34" rx="3" fill={c.card} />
+      ))}
+    </svg>
+  );
+}
+
+function ThemeCard({ kind, on, pick }: { kind: Settings["theme"]; on: boolean; pick: () => void }) {
+  return (
+    <button type="button" onClick={pick} aria-pressed={on} className="group flex flex-col gap-2 text-left">
+      <span className={`relative block aspect-[16/9.6] w-full overflow-hidden rounded-mid transition-shadow duration-200 ${on ? "shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--accent)]" : "shadow-[0_0_0_1px_var(--line-2)] group-hover:shadow-[0_0_0_1px_var(--ink-3)]"}`}>
         {kind === "system" ? (
-          <div className="flex h-full">
-            <div className="w-1/2 overflow-hidden">{dark}</div>
-            <div className="w-1/2 overflow-hidden">{light}</div>
-          </div>
-        ) : kind === "dark" ? (
-          dark
+          <>
+            <Preview kind="light" />
+            <span className="absolute inset-0 [clip-path:polygon(0_0,58%_0,42%_100%,0_100%)]">
+              <Preview kind="dark" />
+            </span>
+          </>
         ) : (
-          light
+          <Preview kind={kind} />
         )}
-      </div>
-      <span className={`pb-1 text-[13px] font-medium ${on ? "text-ink" : "text-ink-2"}`}>{kind === "system" ? "Like the system" : kind === "dark" ? "Dark" : "Light"}</span>
+      </span>
+      <span className={`text-[13px] font-medium ${on ? "text-ink" : "text-ink-2"}`}>{kind === "system" ? "Like the system" : kind === "dark" ? "Dark" : "Light"}</span>
     </button>
   );
 }
@@ -148,15 +202,15 @@ function GithubRows() {
       {status?.deviceFlow && (
         <Row title="Sign in with GitHub" note="A code to enter on github.com; no password goes through the launcher.">
           {!code && (
-            <button className="btn go" onClick={signIn}>
+            <button className="btn" onClick={signIn}>
               Sign in
             </button>
           )}
         </Row>
       )}
       {code && (
-        <div className="flex items-center gap-4 px-5 py-4">
-          <span className="selectable rounded-xl bg-bg-2 px-4 py-2 font-mono text-[26px] font-medium tracking-[.22em]">{code.userCode}</span>
+        <div className="flex items-center gap-4 px-4 py-4">
+          <span className="selectable rounded-ctl bg-bg-2 px-4 py-2 font-mono text-[26px] font-medium tracking-[.22em]">{code.userCode}</span>
           <span className="flex-1 text-[13px] text-ink-2">
             Enter this code on the GitHub page that just opened.
             <span className="mt-1 flex items-center gap-1.5 text-ink-3">
@@ -181,7 +235,7 @@ function GithubRows() {
           note={
             <>
               Lifts GitHub's limit for anonymous lookups from 60 to 5000 an hour. No scopes needed; it stays on this computer.{" "}
-              <button className="text-cyan hover:underline" onClick={() => api.openUrl("https://github.com/settings/personal-access-tokens/new")}>
+              <button className="text-accent hover:underline" onClick={() => api.openUrl("https://github.com/settings/personal-access-tokens/new")}>
                 Create one
               </button>
             </>
@@ -220,7 +274,7 @@ function BuildCacheRow() {
         <>
           Sources and compiled output from "Build it yourself". Keeping it makes rebuilds and updates much faster.
           {size !== null && (
-            <span className="ml-1.5 rounded-md bg-bg-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2">{bytes(size) || "0 B"}</span>
+            <span className="count ml-1.5 !text-ink-2">{bytes(size) || "0 B"}</span>
           )}
         </>
       }
@@ -284,7 +338,7 @@ function AssistantProviderSettings({ settings, save }: { settings: Settings; sav
     finally { setBusy(false); }
   };
   const needsKey = provider !== "ollama";
-  return <Section img={assistantIcon} title="AI assistant" note="Choose a local or hosted model provider.">
+  return <Section id="assistant" obj="assistant" title="AI assistant" note="Which model answers, and where it runs.">
     <Row title="Assistant in the sidebar" note="Show or hide the assistant entry without changing its provider settings.">
       <Toggle on={settings.assistantEnabled} onChange={(v) => save({ ...settings, assistantEnabled: v })} label="Assistant in the sidebar" />
     </Row>
@@ -302,9 +356,9 @@ function AssistantProviderSettings({ settings, save }: { settings: Settings; sav
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="relative">
           <input className="input w-full pr-10" value={settings.assistantModel} onFocus={() => { setModelOpen(true); setShowAllModels(true); }} onBlur={() => window.setTimeout(() => setModelOpen(false), 120)} onChange={(e) => { save({ ...settings, assistantModel: e.target.value }); setShowAllModels(false); setModelOpen(true); }} placeholder={modelsLoading ? "Loading models…" : "Search or enter model name"} aria-label="Model name" role="combobox" aria-expanded={modelOpen && models.length > 0} aria-autocomplete="list" />
-          <button type="button" aria-label="Show available models" className="absolute top-1 right-1 grid h-8 w-8 place-items-center rounded-lg text-ink-3 hover:bg-hi hover:text-ink" onMouseDown={(e) => e.preventDefault()} onClick={() => { setShowAllModels(true); setModelOpen((open) => !open); }}><Icon name="back" className="!h-3.5 !w-3.5 -rotate-90" /></button>
-          {modelOpen && models.length > 0 && <div role="listbox" className="menu absolute inset-x-0 top-full z-40 mt-1 max-h-52 overflow-y-auto rounded-xl border border-line-2 bg-card p-1 shadow-[var(--shadow)]">
-            {models.filter((m) => showAllModels || !settings.assistantModel || m.toLowerCase().includes(settings.assistantModel.toLowerCase())).slice(0, 50).map((m) => <button key={m} type="button" role="option" aria-selected={settings.assistantModel === m} className="block w-full truncate rounded-lg px-3 py-2 text-left text-[13px] text-ink-2 hover:bg-hi hover:text-ink" onMouseDown={(e) => e.preventDefault()} onClick={() => { save({ ...settings, assistantModel: m }); setModelOpen(false); setShowAllModels(false); }}>{m}</button>)}
+          <button type="button" aria-label="Show available models" className="absolute top-[3px] right-[3px] grid h-[30px] w-[30px] place-items-center rounded-[5px] text-ink-3 hover:bg-ink/7 hover:text-ink" onMouseDown={(e) => e.preventDefault()} onClick={() => { setShowAllModels(true); setModelOpen((open) => !open); }}><Icon name="back" className="!h-3.5 !w-3.5 -rotate-90" /></button>
+          {modelOpen && models.length > 0 && <div role="listbox" className="menu absolute inset-x-0 top-full z-40 mt-1 max-h-52 overflow-y-auto rounded-mid border border-line-2 bg-raise p-1 shadow-[var(--shadow)]">
+            {models.filter((m) => showAllModels || !settings.assistantModel || m.toLowerCase().includes(settings.assistantModel.toLowerCase())).slice(0, 50).map((m) => <button key={m} type="button" role="option" aria-selected={settings.assistantModel === m} className="block w-full truncate rounded-[5px] px-2.5 py-[7px] text-left text-[13px] text-ink-2 hover:bg-ink/7 hover:text-ink" onMouseDown={(e) => e.preventDefault()} onClick={() => { save({ ...settings, assistantModel: m }); setModelOpen(false); setShowAllModels(false); }}>{m}</button>)}
             {!showAllModels && !models.some((m) => m.toLowerCase() === settings.assistantModel.toLowerCase()) && <div className="px-3 py-2 text-[11.5px] text-ink-3">Use “{settings.assistantModel}” as a custom model name</div>}
           </div>}
           <div className="mt-1 truncate text-[11.5px] text-ink-3">{modelMessage}</div>
@@ -313,12 +367,12 @@ function AssistantProviderSettings({ settings, save }: { settings: Settings; sav
       </div>
     </Row>
     {needsKey && <Row stack title="API key" note={provider === "openai-compatible" ? "Optional for local servers. Stored unencrypted in the local ZSync settings database and sent only to this endpoint." : "Stored unencrypted in the local ZSync settings database and sent only to the selected provider."}>
-      <div className="flex gap-2"><input className="input flex-1 font-mono" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={hasKey ? "API key saved · enter to replace" : "Paste provider API key"} /><button className="btn" disabled={busy || (!key && !hasKey)} onClick={saveKey}>{key ? "Save key" : "Remove key"}</button></div>
+      <div className="flex gap-2"><input className="input flex-1 font-mono" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={hasKey ? "API key saved. Enter a new one to replace it" : "Paste provider API key"} /><button className="btn" disabled={busy || (!key && !hasKey)} onClick={saveKey}>{key ? "Save key" : "Remove key"}</button></div>
     </Row>}
     <Row title="Check provider" note="Send a short prompt to check the selected model.">
-      <button className="btn go" disabled={busy} onClick={test}>{busy ? "Connecting…" : "Test connection"}</button>
+      <button className="btn" disabled={busy} onClick={test}>{busy ? "Connecting…" : "Test connection"}</button>
     </Row>
-    {message && <div className="selectable px-5 pb-4 text-[13px] text-ink-2">{message}</div>}
+    {message && <div className="selectable px-4 py-3 text-[13px] text-ink-2">{message}</div>}
   </Section>;
 }
 
@@ -352,13 +406,13 @@ function TalkToZSettings({ settings, save }: { settings: Settings; save: (s: Set
 
   const account = st?.account;
   return (
-    <Section img={ttzIcon} title="Talk to TheZ" note="Your chats with the developer, encrypted end to end.">
+    <Section id="ttz" obj="chat" title="Talk to TheZ" note="Your chats with the developer, encrypted end to end.">
       <Row title="Account" note={account ? `Signed in as ${account.username}. Chats you start as yourself are linked to it, so they show up on the website too.` : "Optional. Shows the chats of your TalkToZ account and lets you write as yourself. Anonymous chats need no account."}>
         {account
           ? <button className="btn" onClick={signOut}>Sign out</button>
           : signing
             ? <button className="btn" onClick={() => api.ttzCancelSignIn()}>Cancel sign-in</button>
-            : <button className="btn go" onClick={signIn}>Sign in</button>}
+            : <button className="btn" onClick={signIn}>Sign in</button>}
       </Row>
       <Row title="Name for anonymous chats" note="TheHolyOneZ sees it instead of “Anonymous”. It is encrypted like your messages. Leave it empty to stay nameless.">
         <input className="input w-[210px]" value={name} maxLength={40} placeholder="No name" aria-label="Name for anonymous chats"
@@ -398,36 +452,41 @@ export function SettingsPage({
           ? "sudo zypper install gstreamer-plugins-good gstreamer-plugins-libav"
           : "sudo pacman -S gst-plugins-base gst-plugins-good gst-libav";
 
+  const root = useRef<HTMLDivElement>(null);
+
   return (
-    <div className="page mx-auto flex max-w-[860px] flex-col gap-8 px-8 py-8">
-      <div>
-        <h1 className="display text-[44px] leading-[1.15]">Settings</h1>
-        <p className="text-[14px] text-ink-3">How the launcher looks, installs and keeps your tools up to date.</p>
-      </div>
-
-      {!canPlayVideo && h.os === "linux" && (
-        <div className="card flex items-start gap-4 border-mark/30 bg-[color-mix(in_srgb,var(--mark)_6%,var(--card))] p-5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-mark/15 text-mark">
-            <Icon name="play" />
-          </span>
-          <div className="min-w-0 flex-1 text-[13.5px]">
-            <div className="text-[15px] font-semibold">Promo videos are switched off</div>
-            <div className="text-ink-2">This system is missing the video plugins the window needs. Install them, then restart the launcher:</div>
-            <code className="selectable mt-2 block rounded-lg bg-bg-2 px-3 py-2 font-mono text-[12.5px] text-ink">{plugins}</code>
-          </div>
+    <div ref={root} className="page relative mx-auto grid max-w-[1080px] items-start gap-x-12 px-8 pt-6 pb-24 lg:grid-cols-[168px_minmax(0,1fr)]">
+      <header className="mb-8 flex items-center gap-6 lg:col-span-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="display text-[40px] leading-[1.1]">Settings</h1>
+          <p className="mt-2 text-[15px] text-ink-2">Changes apply right away.</p>
         </div>
-      )}
+        <Obj name="settings" size={150} intro turnWith="header" className="-my-4 max-[860px]:hidden" />
+      </header>
 
-      <Section icon="monitor" title="Appearance" note="Colours and motion.">
-        <div className="px-5 py-4">
-          <div className="mb-3 text-[14.5px] font-semibold">Theme</div>
-          <div className="grid grid-cols-3 gap-3">
+      <SectionNav root={root} />
+
+      <div className="flex min-w-0 flex-col gap-11">
+        {!canPlayVideo && h.os === "linux" && (
+          <div className="well flex items-start gap-3.5 p-4 text-[13.5px]">
+            <Icon name="warn" className="mt-[3px] text-warn" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-semibold">Promo videos are switched off</div>
+              <div className="text-ink-2">This system is missing the video plugins the window needs. Install them, then restart the launcher:</div>
+              <code className="selectable mt-2.5 block rounded-ctl bg-bg px-3 py-2 font-mono text-[12px]">{plugins}</code>
+            </div>
+          </div>
+        )}
+
+      <Section id="appearance" title="Appearance" note="Theme, motion and the window.">
+        <div className="px-4 pt-4 pb-3.5">
+          <div className="grid grid-cols-3 gap-4">
             {(["system", "dark", "light"] as const).map((k) => (
               <ThemeCard key={k} kind={k} on={settings.theme === k} pick={() => set("theme", k)} />
             ))}
           </div>
         </div>
-        <Row title="Effects" note="The Z particle field behind the pages, card spotlights and animated transitions. Calm keeps the look but stops the motion; Off is the plain launcher. Your system's reduce-motion setting turns Full into Calm.">
+        <Row title="Effects" note="The live 3D scene, objects that turn towards the pointer and animated transitions. Calm keeps the look and stops the motion. Off is the plain launcher. Your system's reduce-motion setting turns Full into Calm.">
           <Segmented
             value={settings.effects ?? "full"}
             onChange={(v) => set("effects", v)}
@@ -438,7 +497,18 @@ export function SettingsPage({
             ]}
           />
         </Row>
-        <Row title="Play videos on hover" note="Cards with a promo video play it, muted, while the pointer is on them.">
+        <Row title="Show tools as" note="How Discover, Favorites and the categories are laid out.">
+          <Segmented
+            label="Show tools as"
+            value={settings.view === "list" ? "list" : "grid"}
+            onChange={(v) => set("view", v)}
+            options={[
+              { value: "grid", label: "Cards" },
+              { value: "list", label: "List" },
+            ]}
+          />
+        </Row>
+        <Row title="Play videos on hover" note="Cards with a promo video play it without sound while the pointer is on them.">
           <Toggle on={settings.hoverVideo} onChange={(v) => set("hoverVideo", v)} label="Play videos on hover" />
         </Row>
         {h.os !== "macos" && (
@@ -448,15 +518,15 @@ export function SettingsPage({
         )}
       </Section>
 
-      <Section icon="list" title="Sidebar" note="Which blocks show in the sidebar, and in what order.">
+      <Section id="sidebar" title="Sidebar" note="What shows on the left, and in what order.">
         <SidebarBlocks
           settings={settings}
           save={save}
           icons={{
             browse: <Icon name="grid" />,
-            favorites: <Icon name="heart" />,
-            assistant: <img src={assistantGlyph} alt="" draggable={false} />,
-            ttz: <img src={ttzIcon} alt="" draggable={false} className="rounded-[4px]" />,
+            favorites: <Icon name="star" />,
+            assistant: <Icon name="spark" />,
+            ttz: <Icon name="chat" />,
             installed: <Icon name="box" />,
             downloads: <Icon name="download" />,
             settings: <Icon name="gear" />,
@@ -465,11 +535,7 @@ export function SettingsPage({
         />
       </Section>
 
-      <AssistantProviderSettings settings={settings} save={save} />
-
-      <TalkToZSettings settings={settings} save={save} />
-
-      <Section icon="box" title="Installing" note="What happens when you press Install.">
+      <Section id="installing" title="Installing" note="What happens when you press Install.">
         {h.os === "linux" && (
           <Row title="Package format" note="A native package is converted for your distribution where needed; the AppImage needs no password.">
             <Segmented
@@ -491,7 +557,7 @@ export function SettingsPage({
                 : "Unlock once for this session instead of a password prompt for every install. Your password goes straight to sudo and is never stored."
             }
           >
-            <button className={`btn ${admin.unlocked ? "" : "go"}`} onClick={onAdmin}>
+            <button className={"btn"} onClick={onAdmin}>
               <Icon name="lock" /> {admin.unlocked ? "Lock" : "Unlock"}
             </button>
           </Row>
@@ -509,7 +575,7 @@ export function SettingsPage({
         </Row>
       </Section>
 
-      <Section icon="up" title="Updates" note="Finding new tools and new versions.">
+      <Section id="updates" title="Updates" note="Finding new tools and new versions.">
         <Row title="Tell me about updates" note="A system notification when a newer version of something you have is out. Each version only once.">
           <Toggle on={settings.notifyUpdates} onChange={(v) => set("notifyUpdates", v)} label="Tell me about updates" />
         </Row>
@@ -528,19 +594,23 @@ export function SettingsPage({
         </Row>
       </Section>
 
-      <Section icon="code" title="GitHub" note="Optional. For tools hosted only on GitHub and for builds from source.">
+      <AssistantProviderSettings settings={settings} save={save} />
+
+      <TalkToZSettings settings={settings} save={save} />
+
+      <Section id="github" title="GitHub" note="Optional. For tools hosted only on GitHub and for builds from source.">
         <GithubRows />
       </Section>
 
-      <Section icon="folder" title="Storage" note="What the launcher keeps on disk.">
+      <Section id="storage" title="Storage" note="What the launcher keeps on disk.">
         <BuildCacheRow />
         <Row title="Download information" note="Forget what was found on the websites and look everything up again.">
-          <button className="btn" onClick={() => api.clearCache()}>
+          <button className="btn" onClick={() => api.clearCache().catch(fail)}>
             Look up again
           </button>
         </Row>
       </Section>
-
+      </div>
     </div>
   );
 }

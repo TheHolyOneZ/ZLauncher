@@ -11,17 +11,17 @@ export function Progress({ job }: { job: Job }) {
     job.phase === "downloading"
       ? [`${bytes(job.done) || "0 B"}${job.total ? ` / ${bytes(job.total)}` : ""}`, job.speed ? rate(job.speed) : "", eta(job.done, job.total, job.speed) ?? ""]
           .filter(Boolean)
-          .join(" · ")
+          .join("  ")
       : job.phase === "building"
-        ? `${job.step ?? "Building"}${job.log.length ? ` · ${job.log[job.log.length - 1]}` : ""}`
+        ? `${job.step ?? "Building"}${job.log.length ? `: ${job.log[job.log.length - 1].trim()}` : ""}`
         : job.step ?? (job.phase === "removing" ? "Removing…" : job.phase === "queued" ? "Waiting…" : "Installing…");
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div className={`bar ${indet ? "indet" : ""}`}>
-        <i style={{ width: `${pct}%` }} />
+        <i style={indet ? undefined : { transform: `scaleX(${pct / 100})` }} />
       </div>
-      <div className="truncate font-mono text-[11.5px] text-ink-3">
-        {job.needsAuth && job.phase !== "downloading" ? "Waiting for your password… · " : ""}
+      <div className="truncate font-mono text-[11px] text-ink-3">
+        {job.needsAuth && job.phase !== "downloading" ? "Waiting for your password. " : ""}
         {label}
       </div>
     </div>
@@ -37,7 +37,7 @@ export function Action({ p, lib, job, compact = false, big = false }: { p: Proje
       <div className="flex min-w-0 flex-1 items-center gap-2" onClick={stop}>
         <Progress job={job!} />
         {(job!.phase === "downloading" || job!.phase === "building") && (
-          <button className={`btn icon ${sm}`} title="Stop" onClick={() => api.cancel(p.id)}>
+          <button className={`btn icon ${sm}`} title="Stop" aria-label={`Stop ${p.title}`} onClick={() => void api.cancel(p.id)}>
             <Icon name="x" />
           </button>
         )}
@@ -52,22 +52,22 @@ export function Action({ p, lib, job, compact = false, big = false }: { p: Proje
   }
   if (inst?.present && inst.update) {
     return (
-      <button className={`btn upd ${sm}`} onClick={(e) => (stop(e), api.install(p.id))}>
-        <Icon name="up" /> Update to {inst.update}
+      <button className={`btn upd ${sm}`} title={`Update to ${inst.update}`} onClick={(e) => (stop(e), api.install(p.id).catch(fail))}>
+        <Icon name="up" /> {compact ? "Update" : `Update to ${inst.update}`}
       </button>
     );
   }
   if (inst?.present) {
     return (
       <button className={`btn ${sm}`} onClick={(e) => (stop(e), api.launch(p.id).catch(fail))}>
-        <Icon name="play" /> Open
+        <Icon name="play" filled /> Open
       </button>
     );
   }
   if (rec) {
     return (
       <button className={`btn go ${sm}`} onClick={(e) => (stop(e), api.install(p.id).catch(fail))} title={rec.filename}>
-        <Icon name="download" /> Install{!compact && rec.size ? ` · ${bytes(rec.size)}` : ""}
+        <Icon name="download" /> Install{big && rec.size ? <span className="font-normal opacity-65">{bytes(rec.size)}</span> : null}
       </button>
     );
   }
@@ -80,7 +80,7 @@ export function Action({ p, lib, job, compact = false, big = false }: { p: Proje
     );
   }
   return p.url ? (
-    <button className={`btn ${sm}`} onClick={(e) => (stop(e), api.openUrl(p.url!))}>
+    <button className={`btn ${sm}`} onClick={(e) => (stop(e), api.openUrl(p.url!).catch(fail))}>
       <Icon name="link" /> Website
     </button>
   ) : null;
@@ -106,7 +106,7 @@ function SelfUpdateButton({ to, sm }: { to: string; sm: string }) {
           ? "Updating…"
           : st === "ready"
             ? "Restart to update"
-            : `Update to ${to}`;
+            : sm === "sm" ? "Update" : `Update to ${to}`;
   return (
     <button
       className={`btn upd ${sm}`}

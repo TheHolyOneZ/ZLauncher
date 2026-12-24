@@ -44,95 +44,102 @@ function paragraphs(list: string[]): string[] {
   return out;
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 py-2.5">
-      <span className="shrink-0 text-[13px] text-ink-3">{label}</span>
-      <span className="min-w-0 text-right text-[13.5px] font-medium text-ink">{children}</span>
-    </div>
-  );
-}
-
 function when(d: string | null): string | null {
   if (!d) return null;
   const t = Date.parse(d);
   return Number.isNaN(t) ? d : new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-export function About({ p, lib }: { p: Project; lib: Library }) {
+function parse(description: string) {
+  const all = sentences(description);
+  const { tags, license, rest } = techLine(all);
+  return { paras: paragraphs((rest.length ? rest : all).slice(1)), tags, license };
+}
+
+export function About({ p }: { p: Project }) {
   const [more, setMore] = useState(false);
-  const { paras, tags, license } = useMemo(() => {
-    const all = sentences(p.description);
-    const { tags, license, rest } = techLine(all);
-    const body = (rest.length ? rest : all).slice(1);
-    return { paras: paragraphs(body), tags, license };
-  }, [p.description]);
+  const { paras, tags } = useMemo(() => parse(p.description), [p.description]);
   const long = paras.join(" ").length > 650;
   const shown = long && !more ? paras.slice(0, 1) : paras;
+  if (!shown.length && !tags.length) return null;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-[17px] font-semibold">What it does</h2>
+      {shown.length > 0 && (
+        <div className="selectable flex flex-col gap-3.5 text-[15px] leading-[1.7] text-ink-2">
+          {shown.map((t, i) => (
+            <p key={i} className="max-w-[70ch]">
+              {t}
+            </p>
+          ))}
+        </div>
+      )}
+      {long && (
+        <button className="flex items-center gap-1 self-start text-[13.5px] font-medium text-accent hover:underline" onClick={() => setMore(!more)}>
+          {more ? "Show less" : "Read the rest"}
+          <Icon name="back" className={`!h-3.5 !w-3.5 ${more ? "rotate-90" : "-rotate-90"}`} />
+        </button>
+      )}
+      {tags.length > 0 && (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[13px] text-ink-3">Built with</span>
+          {tags.map((t) => (
+            <span key={t} className="tag !h-6 !px-2 !text-[12.5px]">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 py-2.5">
+      <dt className="text-[12px] text-ink-3">{label}</dt>
+      <dd className="m-0 text-[13.5px] font-medium">{children}</dd>
+    </div>
+  );
+}
+
+export function Facts({ p, lib }: { p: Project; lib: Library }) {
+  const { license } = useMemo(() => parse(p.description), [p.description]);
   const rec = p.artifacts.find((a) => a.url === p.recommended);
   const oses = osesOf(p);
   const source = p.links.find((l) => l.url.includes("github.com"));
-
   return (
-    <section className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
-      <div className="card relative overflow-hidden p-7">
-        <div className="glow -top-28 -right-28 h-80 w-80 [--glow:color-mix(in_srgb,var(--violet)_14%,transparent)]" />
-        <div className="eyebrow mb-3">About</div>
-        {shown.length === 0 && <p className="text-[15px] text-ink-3">That's all there is to say about this one; the facts are on the right.</p>}
-        {shown.length > 0 && (
-          <div className={`selectable relative flex flex-col gap-4 text-[15.5px] leading-[1.75] text-ink-2 ${long && !more ? "max-h-[11.5em] overflow-hidden" : ""}`}>
-            {shown.map((t, i) => (
-              <p key={i} className={`max-w-[68ch] ${i === 0 ? "text-ink" : ""}`}>
-                {t}
-              </p>
-            ))}
-            {long && !more && <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-card to-transparent" />}
-          </div>
+    <aside className="card sticky top-5 px-4 py-1.5 max-lg:static" aria-label="Facts">
+      <dl className="m-0 divide-y divide-line">
+        {p.version && (
+          <Fact label="Version">
+            <span className="font-mono text-[13px]">{p.version}</span>
+          </Fact>
         )}
-        {long && (
-          <button className="relative mt-3 flex items-center gap-1 text-[13.5px] font-medium text-cyan hover:underline" onClick={() => setMore(!more)}>
-            {more ? "Show less" : "Read more"}
-            <Icon name="back" className={`!h-3.5 !w-3.5 ${more ? "rotate-90" : "-rotate-90"}`} />
-          </button>
-        )}
-        {tags.length > 0 && (
-          <div className="relative mt-6 flex flex-wrap items-center gap-1.5 border-t border-line pt-5">
-            <span className="mr-1 text-[12px] font-semibold tracking-[.12em] text-ink-3 uppercase">Built with</span>
-            {tags.map((t) => (
-              <span key={t} className="rounded-lg border border-line bg-bg-2 px-2.5 py-1 text-[12.5px] font-medium text-ink-2">
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <aside className="card divide-y divide-line px-5 py-2">
-        {p.version && <Fact label="Version">v{p.version}</Fact>}
         {when(p.released) && <Fact label="Released">{when(p.released)}</Fact>}
+        {rec?.size && <Fact label="Download">{bytes(rec.size)}</Fact>}
         {oses.length > 0 && (
           <Fact label="Runs on">
-            <span className="flex flex-wrap justify-end gap-x-2.5 gap-y-1">
+            <span className="flex flex-wrap gap-x-3 gap-y-1">
               {oses.map((o) => (
-                <span key={o} className="flex items-center gap-1">
+                <span key={o} className="flex items-center gap-1.5">
                   <OsIcon os={o} here={o === lib.host.os} size={13} /> {OS_LABEL[o]}
                 </span>
               ))}
             </span>
           </Fact>
         )}
-        {rec?.size && <Fact label="Download">{bytes(rec.size)}</Fact>}
         {license && <Fact label="License">{license}</Fact>}
-        {p.category && <Fact label="Category">{p.category}</Fact>}
         {p.added && <Fact label="On zsync since">{when(p.added)}</Fact>}
         {source && (
           <Fact label="Source">
-            <button className="flex items-center gap-1 text-cyan hover:underline" onClick={() => api.openUrl(source.url)}>
-              GitHub <Icon name="link" className="!h-3.5 !w-3.5" />
+            <button className="flex max-w-full items-center gap-1.5 text-accent hover:underline" onClick={() => api.openUrl(source.url)}>
+              <span className="truncate">{source.url.replace(/^https:\/\/github\.com\//, "")}</span> <Icon name="external" className="!h-3.5 !w-3.5" />
             </button>
           </Fact>
         )}
-      </aside>
-    </section>
+      </dl>
+    </aside>
   );
 }

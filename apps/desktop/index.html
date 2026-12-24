@@ -6,44 +6,41 @@
     <meta name="description" content="ZLauncher: browse, install and update every ZSync tool." />
     <meta name="color-scheme" content="dark light" />
     <title>ZLauncher</title>
+    <link rel="icon" href="data:," />
+    <script src="/theme.js"></script>
     <style>
-      #boot { --b: #05060d; --a: #19e3ff; --v: #a85cff; --t: #858aa2;
+      #boot { --b: #0b0c0e; --hi: #eef0f3; --lo: #7d838e; --a: #4fc1f7; --l: rgb(255 255 255 / .1);
         position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: var(--b);
-        transition: opacity .55s cubic-bezier(.16, 1, .3, 1), visibility 0s linear .55s; }
-      @media (prefers-color-scheme: light) { #boot { --b: #f3f2ec; --a: #1846ff; --v: #7a5cff; --t: #686b7c; } }
-      #boot.out { opacity: 0; visibility: hidden; }
-      #boot .stage { position: relative; width: 132px; height: 132px; display: grid; place-items: center;
-        animation: boot-in .9s cubic-bezier(.16, 1, .3, 1) both; will-change: transform, opacity; }
-      #boot .glow { position: absolute; inset: -40px; border-radius: 50%;
-        background: radial-gradient(closest-side, color-mix(in srgb, var(--v) 34%, transparent), color-mix(in srgb, var(--a) 10%, transparent) 55%, transparent);
-        animation: boot-breathe 2.6s ease-in-out infinite; will-change: transform, opacity; }
-      #boot .ring { position: absolute; inset: 0; border-radius: 50%;
-        background: conic-gradient(from 0deg, transparent 0 55%, color-mix(in srgb, var(--a) 90%, transparent) 78%, var(--v) 92%, transparent 100%);
-        -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
-        mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
-        animation: boot-spin 1.6s linear infinite; will-change: transform; }
-      #boot .ring.two { inset: 14px; opacity: .45; animation-duration: 2.4s; animation-direction: reverse; }
-      #boot img { position: relative; width: 52px; height: 52px; animation: boot-float 2.6s ease-in-out infinite; will-change: transform; }
-      #boot .word { position: absolute; top: calc(50% + 96px); left: 0; right: 0; text-align: center;
-        font: 500 11px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .32em; text-transform: uppercase; color: var(--t);
-        animation: boot-word 1s .25s cubic-bezier(.16, 1, .3, 1) both; will-change: transform, opacity; }
-      @keyframes boot-in { from { opacity: 0; transform: scale(.82); } }
-      @keyframes boot-word { from { opacity: 0; transform: translateY(8px); } }
-      @keyframes boot-spin { to { transform: rotate(360deg); } }
-      @keyframes boot-breathe { 50% { opacity: .55; transform: scale(.92); } }
-      @keyframes boot-float { 50% { transform: scale(1.05); } }
+        transition: opacity .5s cubic-bezier(.16, 1, .3, 1), visibility 0s linear .5s; }
+      @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) #boot { --b: #eceef1; --hi: #14171b; --lo: #6b727d; --a: #086a9f; --l: rgb(16 20 26 / .14); } }
+      :root[data-theme="light"] #boot { --b: #eceef1; --hi: #14171b; --lo: #6b727d; --a: #086a9f; --l: rgb(16 20 26 / .14); }
+      #boot.out { opacity: 0; visibility: hidden; pointer-events: none; }
+      #boot .unit { display: flex; flex-direction: column; align-items: center; gap: 30px; }
+      #boot svg { width: 92px; height: 106px; overflow: visible; }
+      #boot path { will-change: transform, opacity; animation: boot-a .95s cubic-bezier(.16, 1, .3, 1) both; }
+      #boot path:nth-child(1) { fill: var(--lo); }
+      #boot path:nth-child(2) { fill: var(--hi); animation-name: boot-b; animation-delay: .1s; }
+      #boot path:nth-child(3) { fill: var(--lo); animation-name: boot-c; animation-delay: .05s; }
+      #boot .line { position: relative; width: 132px; height: 2px; overflow: hidden; border-radius: 1px; background: var(--l); animation: boot-in .5s .35s both; }
+      #boot .line::after { content: ""; position: absolute; inset: 0; width: 34%; background: var(--a); animation: boot-run 1.15s .35s cubic-bezier(.45, 0, .3, 1) infinite; will-change: transform; }
+      @keyframes boot-a { from { opacity: 0; transform: translate(-190px, -260px); } }
+      @keyframes boot-b { from { opacity: 0; transform: translate(230px, -320px); } }
+      @keyframes boot-c { from { opacity: 0; transform: translate(190px, 260px); } }
+      @keyframes boot-in { from { opacity: 0; } }
+      @keyframes boot-run { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
       @media (prefers-reduced-motion: reduce) { #boot * { animation: none !important; } }
     </style>
   </head>
   <body>
     <div id="boot" aria-hidden="true">
-      <div class="stage">
-        <div class="glow"></div>
-        <div class="ring"></div>
-        <div class="ring two"></div>
-        <img src="/src/assets/logo.png" alt="" />
+      <div class="unit">
+        <svg viewBox="150 100 930 1060">
+          <path d="M208 448L352 300C385 268 410 258 450 258L640 260C780 262 870 205 972 120L680 405L490 405C445 405 420 418 405 448Z" />
+          <path d="M888 260L947 260L947 412L352 1003L274 1003L274 866Z" />
+          <path d="M270 1138L565 855L755 853C790 853 805 838 820 818L1022 818L875 962C845 992 815 1003 770 1003L590 1003C470 1003 370 1060 270 1138Z" />
+        </svg>
+        <div class="line"></div>
       </div>
-      <div class="word">ZLauncher</div>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -40,6 +40,7 @@ crypto_secretbox = "0.1.1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
 directories.workspace = true
 futures.workspace = true
+percent-encoding.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
@@ -51,3 +52,5 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 notify-rust = { version = "4", default-features = false, features = ["d"] }
+libc = "0.2"
+webkit2gtk = "2.0"

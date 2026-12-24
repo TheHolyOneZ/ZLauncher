@@ -131,6 +131,7 @@ export interface Settings {
   effects: "full" | "calm" | "off";
   sidebar: string[];
   sidebarHidden: string[];
+  view: "grid" | "list";
 }
 
 export type TtzKind = "HELP" | "REQUEST" | "FEEDBACK" | "COLLAB" | "GENERAL";
@@ -347,6 +348,23 @@ export function osesOf(p: Project): Os[] {
 export function summary(p: Project): string {
   const m = p.description.match(/^.{20,}?[.!?](\s|$)/);
   return (m ? m[0] : p.description).trim();
+}
+
+export async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    if (!ok) throw new Error("The text couldn't be copied.");
+  }
 }
 
 export let canPlayVideo = false;

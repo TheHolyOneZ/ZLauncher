@@ -8,10 +8,7 @@ gsap.registerPlugin(useGSAP, Flip);
 export type EffectsLevel = "full" | "calm" | "off";
 
 export interface Palette {
-  bg: string;
-  cyan: string;
-  violet: string;
-  ink: string;
+  accent: string;
 }
 
 export interface Effects {
@@ -21,7 +18,7 @@ export interface Effects {
   palette: Palette;
 }
 
-const DARK: Palette = { bg: "#0b0e16", cyan: "#3fc6fb", violet: "#a664f9", ink: "#e9edf5" };
+const DARK: Palette = { accent: "#4fc1f7" };
 
 const Ctx = createContext<Effects>({ level: "calm", motion: false, theme: "dark", palette: DARK });
 
@@ -38,9 +35,7 @@ function readTheme(): "dark" | "light" {
 }
 
 function readPalette(): Palette {
-  const css = getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  return { bg: v("--bg", DARK.bg), cyan: v("--cyan", DARK.cyan), violet: v("--violet", DARK.violet), ink: v("--ink", DARK.ink) };
+  return { accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || DARK.accent };
 }
 
 export function EffectsProvider({ level: wanted, children }: { level: EffectsLevel; children: ReactNode }) {
@@ -73,7 +68,6 @@ export function EffectsProvider({ level: wanted, children }: { level: EffectsLev
 
   useEffect(() => {
     document.documentElement.dataset.fx = level;
-    if (import.meta.env.DEV && location.hash.includes("fxonly")) document.documentElement.classList.add("fxonly");
   }, [level]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

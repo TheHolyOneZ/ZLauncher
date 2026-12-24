@@ -15,7 +15,7 @@ const PATHS: Record<Os, string> = {
 
 export function OsIcon({ os, here = false, size = 15 }: { os: Os; here?: boolean; size?: number }) {
   return (
-    <span title={OS_LABEL[os]} className={`inline-grid place-items-center ${here ? "text-cyan" : "text-ink-3"}`}>
+    <span title={OS_LABEL[os]} className={`inline-grid shrink-0 place-items-center ${here ? "text-ink" : "text-ink-3"}`}>
       <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-label={OS_LABEL[os]}>
         <path d={PATHS[os]} fillRule="evenodd" />
       </svg>
