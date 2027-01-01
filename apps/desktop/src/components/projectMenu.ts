@@ -1,5 +1,5 @@
 import { api, copyText, installable, Job, Library, Project, SELF_ID } from "../api";
-import { isActive } from "../state";
+import { canStop, isActive } from "../state";
 import { ask, fail, MenuItem } from "./Overlays";
 
 export const METHOD: Record<string, string> = {
@@ -49,7 +49,7 @@ export function projectMenu(
 
   if (o.open) items.push({ label: "Show details", icon: "info", run: o.open });
   if (busy) {
-    if (job!.phase === "downloading" || job!.phase === "building") items.push({ label: "Stop", icon: "x", run: () => void api.cancel(p.id) });
+    if (canStop(job)) items.push({ label: "Stop", icon: "x", run: () => void api.cancel(p.id) });
   } else if (inst?.present) {
     items.push({ label: "Open", icon: "play", run: () => api.launch(p.id).catch(fail) });
     if (inst.update) items.push({ label: `Update to ${inst.update}`, icon: "up", run: () => api.install(p.id).catch(fail) });

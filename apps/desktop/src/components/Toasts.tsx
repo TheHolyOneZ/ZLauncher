@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Job, Phase } from "../api";
+import { api, Job, Phase, SELF_ID } from "../api";
+import { outcome, retry } from "../state";
 import { Icon } from "./Icon";
+import { fail } from "./Overlays";
 
 const SHOW_MS = 6000;
 
@@ -11,12 +13,19 @@ interface Toast {
 
 function message(j: Job): string {
   if (j.phase === "failed") return j.error ?? "Something went wrong.";
+  if (j.operation === "download") return "Saved to ZLauncher in your Downloads folder.";
   if (j.savedTo) return "Downloaded. It can't be installed here, so it's in your Downloads folder.";
-  if (j.step === "Removed") return "Removed.";
-  return "Installed and ready.";
+  return `${outcome(j)}.`;
 }
 
-function Card({ icon, tone, title, text, open, dismiss, hold }: { icon: string; tone: string; title: string; text: string; open: () => void; dismiss: () => void; hold?: (on: boolean) => void }) {
+function next(j: Job): { label: string; run: () => void } | null {
+  if (j.phase === "failed") return { label: "Try again", run: () => void retry(j).catch(fail) };
+  if (j.savedTo) return { label: "Show", run: () => void api.reveal(j.savedTo!).catch(fail) };
+  if (j.operation === "uninstall" || j.projectId === SELF_ID) return null;
+  return { label: "Open", run: () => void api.launch(j.projectId).catch(fail) };
+}
+
+function Card({ icon, tone, title, text, open, dismiss, action, hold }: { icon: string; tone: string; title: string; text: string; open: () => void; dismiss: () => void; action?: { label: string; run: () => void } | null; hold?: (on: boolean) => void }) {
   return (
     <div role="status" className="toast pointer-events-auto flex items-start gap-3 rounded-mid py-3 pr-2.5 pl-3.5" onMouseEnter={() => hold?.(true)} onMouseLeave={() => hold?.(false)}>
       <Icon name={icon} className={`mt-[3px] ${tone}`} />
@@ -24,6 +33,11 @@ function Card({ icon, tone, title, text, open, dismiss, hold }: { icon: string; 
         <span className="block truncate text-[13.5px] font-semibold">{title}</span>
         <span className="mt-0.5 line-clamp-3 text-[12.5px] leading-[1.45] text-ink-2">{text}</span>
       </button>
+      {action && (
+        <button className="btn sm self-center" onClick={action.run}>
+          {action.label}
+        </button>
+      )}
       <button className="grid h-6 w-6 place-items-center rounded-xs text-ink-3 hover:text-ink" title="Dismiss" aria-label="Dismiss" onClick={dismiss}>
         <Icon name="x" className="!h-3.5 !w-3.5" />
       </button>
@@ -60,6 +74,15 @@ export function Toasts({
     timers.current.set(key, window.setTimeout(() => drop(key), ms));
   };
 
+  const wrap = (a: ReturnType<typeof next>, key: string) =>
+    a && {
+      label: a.label,
+      run: () => {
+        drop(key);
+        a.run();
+      },
+    };
+
   useEffect(() => {
     for (const j of Object.values(jobs)) {
       const before = seen.current[j.projectId];
@@ -82,6 +105,7 @@ export function Toasts({
           tone={job.phase === "failed" ? "text-bad" : "text-accent"}
           title={job.title}
           text={message(job)}
+          action={wrap(next(job), key)}
           hold={(on) => (on ? window.clearTimeout(timers.current.get(key)) : arm(key, 2500))}
           open={() => {
             drop(key);

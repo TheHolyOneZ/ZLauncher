@@ -1,6 +1,6 @@
 import { PointerEvent, useEffect, useRef } from "react";
 import { useEffectsLevel } from "../../effects";
-import { ObjStill } from "../Obj";
+import mark from "../../assets/mark.webp";
 import { Pose, spin, stage, useStage } from "./store";
 
 export function StageSlot({ pose, active = true, progress = null, working = false, draggable = false, className = "" }: { pose: Pose; active?: boolean; progress?: number | null; working?: boolean; draggable?: boolean; className?: string }) {
@@ -58,7 +58,7 @@ export function StageSlot({ pose, active = true, progress = null, working = fals
       onPointerUp={up}
       onPointerCancel={up}
     >
-      {still && <ObjStill name="mark" className="h-full w-full object-contain" />}
+      {still && <img src={mark} alt="" draggable={false} decoding="async" className="h-full w-full object-contain" />}
     </div>
   );
 }

@@ -2,6 +2,42 @@
 
 Every ZLauncher release, newest first. The first paragraph of each version becomes the update notice inside the launcher; the whole section becomes the release notes.
 
+## [0.5.1] - 2027-01-01
+
+The launcher is calmer to look at: flat signs drawn like the Z replace the 3D objects, and only the Z itself stays 3D. A finished install or update now shows Open right away instead of jumping back to Update for a few seconds.
+
+### New
+
+- **Flat signs.** Every category and empty page has its own sign, cut from the same shapes as the Z: two greys and one blue part. On Discover, one small part moves when you point at a category, for example the lock closes.
+- **Open from the message.** The notice about a finished install or update has an Open button and names the new version. If something failed, it has Try again.
+- **Try again and Resume in Downloads.** Failed and stopped entries can be started again from the list.
+- **Stop while waiting.** An install that waits for another one can be stopped on its card, in the right-click menu and in the assistant too.
+
+### Changed
+
+- The category row on Discover is smaller, so more tools fit on the first screen.
+- Tools without a promo picture have a flat nameplate with the sign of their category.
+- Settings and the Library have no large picture at the top any more. The section list in Settings has small icons instead.
+- While an update installs, the launcher says Updating instead of Installing.
+
+### Fixed
+
+- **Finished updates looked unfinished.** After an update or install was done, the button went back to Update or Install until the launcher had looked through the whole system, which took a few seconds. The new version now shows in the same moment as the message.
+- Removing a tool had the same gap: the message said Removed while the tool was still listed as installed.
+- An older answer about the installed tools could replace a newer one.
+- While many websites were being checked, the progress at the bottom could stand still.
+- Downloads offered to stop a removal that was waiting its turn, which did nothing.
+- After a plain download, the message claimed the tool can't be installed here.
+- If a tool's picture couldn't be loaded, its card showed an empty frame. Now it shows the nameplate.
+- Discover could be pushed sideways a little and showed a scrollbar at the bottom.
+
+### Under the hood
+
+- `Sign.tsx` draws the signs as inline SVG in the theme's colours. It replaces `Obj.tsx` and 32 rendered images, which makes the app about 2.5 MB smaller.
+- The interface loads the library first and then shows a job as done, both in one step. Removing a tool also drops it from the list of tools found on the system right away.
+- Jobs carry the file's address, the version and whether they replace an older one.
+- The release workflow always ends in a fresh draft with the notes from this file, a list of which file is for which system, and `SHA256SUMS.txt`.
+
 ## [0.5.0] - 2026-12-24
 
 ZLauncher has a new look: graphite, one accent colour, and real 3D objects made for it. Ctrl K now finds any tool or command, large windows run smoothly, and a few long-standing annoyances are gone.

@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon";
 import { Media } from "../components/Media";
 import { leaveFrom } from "../components/morph";
 import { Num } from "../components/Num";
-import { Obj } from "../components/Obj";
+import { Sign } from "../components/Sign";
 import { isActive } from "../state";
 import { fail, menu } from "../components/Overlays";
 import { METHOD, projectMenu, uninstall, updateAll } from "../components/projectMenu";
@@ -24,7 +24,7 @@ function Row({ p, lib, job, open }: { p: Project; lib: Library; job?: Job; open:
     <div data-row onContextMenu={(e) => menu(e, projectMenu(p, lib, job, { open: () => open(p.id) }))}>
       <div className="group flex items-center gap-4 py-3 pr-4 pl-3 transition-colors hover:bg-ink/3">
         <button className="w-[112px] shrink-0 max-[900px]:w-[84px] overflow-hidden rounded-ctl shadow-[0_0_0_1px_var(--line)]" aria-label={`Show ${p.title}`} onClick={(e) => show(e.currentTarget)}>
-          <Media p={p} className="aspect-video" turnWith="[data-row]" />
+          <Media p={p} className="aspect-video" />
         </button>
         <div className="min-w-0 flex-1">
           <button className="block max-w-full truncate text-left text-[15px] font-semibold hover:text-accent" onClick={(e) => show(e.currentTarget)}>
@@ -120,8 +120,8 @@ export function Installed({ lib, jobs, open, discover }: { lib: Library; jobs: R
   if (all.length === 0) {
     return (
       <div className="page flex min-h-full flex-col items-center justify-center px-8 pb-16 text-center">
-        <Obj name="library" size={256} intro />
-        <h1 className="display mt-1 text-[28px]">Nothing installed yet</h1>
+        <Sign name="library" size={96} />
+        <h1 className="display mt-7 text-[28px]">Nothing installed yet</h1>
         <p className="mt-2 max-w-[46ch] text-[15px] text-ink-2">Install a tool and it shows up here. Tools you already had on this computer are found on their own.</p>
         <button className="btn go lg mt-6" onClick={discover}>
           Look through the tools
@@ -158,7 +158,6 @@ export function Installed({ lib, jobs, open, discover }: { lib: Library; jobs: R
             {all.length >= FILTER_FROM && <input className="input w-[220px]" placeholder="Filter your tools" aria-label="Filter your tools" value={q} onChange={(e) => setQ(e.target.value)} />}
           </div>
         </div>
-        <Obj name={waiting.length ? "update" : "library"} size={200} intro turnWith="header" className="-my-3 max-[860px]:hidden" />
       </header>
 
       {updates.length > 0 && <Group title="Updates">{updates.map(row)}</Group>}

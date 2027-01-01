@@ -1,4 +1,4 @@
-import type { AssistantConversation, AssistantPart, AssistantTurn, Job, Library, Settings, TtzChat, TtzFile, TtzMessage, TtzNewChat, TtzState } from "../api";
+import type { AssistantConversation, AssistantPart, AssistantTurn, Job, Library, Project, Settings, TtzChat, TtzFile, TtzMessage, TtzNewChat, TtzState } from "../api";
 
 const hash = new URLSearchParams(location.hash.slice(1));
 let library: Promise<Library> | null = null;
@@ -155,6 +155,9 @@ const base = (id: string, title: string, filename: string, phase: Job["phase"]):
   needsAuth: false,
   missing: [],
   builtFrom: null,
+  url: null,
+  version: null,
+  updating: false,
 });
 
 const jobs: Job[] =
@@ -186,6 +189,48 @@ if (jobs[0]?.phase === "downloading") {
   }, 150);
 }
 
+const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+const SCAN_MS = 2500;
+const stopped = new Set<string>();
+
+async function change(id: string, f: (p: Project) => Project) {
+  const l = await library!;
+  library = Promise.resolve({ ...l, projects: l.projects.map((p) => (p.id === id ? f(p) : p)) });
+}
+
+async function simulate(id: string, operation: "install" | "uninstall") {
+  const p = (await library!).projects.find((x) => x.id === id);
+  if (!p) throw "Unknown project.";
+  if (jobs.some((j) => j.projectId === id && ["queued", "building", "downloading", "installing", "removing"].includes(j.phase))) throw "Already working on this one.";
+  const have = p.installed?.present ? p.installed : null;
+  const a = p.artifacts.find((x) => x.url === p.recommended) ?? p.artifacts[0];
+  const version = a?.version ?? p.version;
+  const job: Job = { ...base(id, p.title, a?.filename ?? id, "queued"), operation, total: a?.size ?? 8_000_000, url: a?.url ?? null, version, updating: operation === "install" && !!have?.update };
+  jobs.splice(0, jobs.length, ...jobs.filter((j) => j.projectId !== id), job);
+  stopped.delete(id);
+  const say = (patch: Partial<Job>) => emit("job", { ...Object.assign(job, patch) });
+  void (async () => {
+    if (operation === "install") {
+      for (let i = 1; i <= 8; i++) {
+        say({ phase: "downloading", done: Math.round((job.total! * i) / 8), speed: 9_000_000 });
+        await wait(90);
+        if (stopped.has(id)) return say({ phase: "cancelled" });
+      }
+      say({ phase: "installing" });
+    } else say({ phase: "removing" });
+    await wait(500);
+    if (hash.get("demo") === "fail") return say({ phase: "failed", error: "The package manager stopped.", hint: "Try again in a minute." });
+    await change(id, (x) => ({
+      ...x,
+      installed: operation === "uninstall" ? null : { version, method: "native", filename: job.filename, installedAt: Math.floor(Date.now() / 1000), present: true, desktopShortcut: false, update: null, external: null },
+    }));
+    say({ phase: "done", step: operation === "uninstall" ? "Removed" : null });
+    await wait(SCAN_MS);
+    emit("library", null);
+  })();
+  return null;
+}
+
 export async function mockInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   switch (cmd) {
     case "library":
@@ -197,6 +242,12 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       Object.assign(settings, (args as { settings: Settings }).settings);
       return null;
     case "download":
+      return null;
+    case "install":
+    case "uninstall":
+      return simulate((args as { projectId: string }).projectId, cmd);
+    case "cancel":
+      stopped.add((args as { projectId: string }).projectId);
       return null;
     case "ttz_state":
       return ttzView();
@@ -338,8 +389,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       const manual = want === "manual" || aur || mac;
       return {
         state: manual ? "available" : st,
-        current: "0.5.0",
-        version: st === "latest" ? null : "0.5.1",
+        current: "0.5.1",
+        version: st === "latest" ? null : "0.5.2",
         notes: "Esc takes you back from a tool's page, and the Back button now shows it. Closing a right-click menu with Esc no longer leaves the page too.",
         done: 31_000_000,
         total: 52_000_000,

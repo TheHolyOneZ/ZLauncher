@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, bytes, eta, installable, Job, Library, Project, rate, SELF_ID, SelfUpdate } from "../api";
-import { isActive } from "../state";
+import { canStop, isActive, phaseLabel } from "../state";
 import { Icon } from "./Icon";
 import { fail } from "./Overlays";
 
@@ -14,7 +14,7 @@ export function Progress({ job }: { job: Job }) {
           .join("  ")
       : job.phase === "building"
         ? `${job.step ?? "Building"}${job.log.length ? `: ${job.log[job.log.length - 1].trim()}` : ""}`
-        : job.step ?? (job.phase === "removing" ? "Removing…" : job.phase === "queued" ? "Waiting…" : "Installing…");
+        : job.step ?? `${phaseLabel(job)}…`;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div className={`bar ${indet ? "indet" : ""}`}>
@@ -36,7 +36,7 @@ export function Action({ p, lib, job, compact = false, big = false }: { p: Proje
     return (
       <div className="flex min-w-0 flex-1 items-center gap-2" onClick={stop}>
         <Progress job={job!} />
-        {(job!.phase === "downloading" || job!.phase === "building") && (
+        {canStop(job) && (
           <button className={`btn icon ${sm}`} title="Stop" aria-label={`Stop ${p.title}`} onClick={() => void api.cancel(p.id)}>
             <Icon name="x" />
           </button>

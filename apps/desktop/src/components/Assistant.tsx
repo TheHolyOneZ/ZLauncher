@@ -3,10 +3,10 @@ import { AdminStatus, api, AssistantAction, AssistantConversation, AssistantPart
 import { Icon } from "./Icon";
 import { Action, Progress } from "./Action";
 import { Markdown } from "./Markdown";
-import { isActive } from "../state";
+import { canStop, isActive } from "../state";
 import { uninstall } from "./projectMenu";
 import { fail } from "./Overlays";
-import { Obj } from "./Obj";
+import { Sign } from "./Sign";
 import { Picture } from "./Picture";
 
 type Message = AssistantTurn;
@@ -440,7 +440,7 @@ export function Assistant({ lib, jobs, close, openProject, openSettings, openCha
             }}>
               {empty ? (
                 <div className="mx-auto flex h-full w-full max-w-[720px] flex-col justify-end pb-5">
-                  <Obj name="assistant" size={176} intro turnWith="section" className="mb-2 -ml-4" />
+                  <Sign name="assistant" size={72} className="mb-6" />
                   <h3 className="display text-[34px] leading-[1.08]">Describe the job. I’ll find the tool.</h3>
                   <p className="mt-2 text-[13.5px] text-ink-2">
                     {updates > 0 && <><span className="text-accent">{updates} {updates === 1 ? "update" : "updates"} waiting</span>, </>}
@@ -879,7 +879,7 @@ function AssistantActionCard({ project, action, job, actionState, retry, open }:
   );
 
   if (visibleJob && isActive(visibleJob)) return card("live", `${verb} ${title}`, <span className="mt-1 block"><Progress job={visibleJob} /></span>,
-    (visibleJob.phase === "downloading" || visibleJob.phase === "building") && <button className="assistant-ghost" title="Stop" aria-label="Stop" onClick={stop}><Icon name="x" /></button>);
+    canStop(visibleJob) && <button className="assistant-ghost" title="Stop" aria-label="Stop" onClick={stop}><Icon name="x" /></button>);
 
   if (actionState?.phase === "failed" || visibleJob?.phase === "failed") return card("bad", <span className="text-bad">{title} didn’t {base}</span>, actionState?.error ?? visibleJob?.error ?? visibleJob?.hint, <button className="btn sm" onClick={retry}>Try again</button>);
 

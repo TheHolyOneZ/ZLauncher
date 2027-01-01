@@ -3,7 +3,7 @@ import { api, copyText, Job, Library, Missing, Project } from "../api";
 import { isActive } from "../state";
 import { Progress } from "./Action";
 import { Icon } from "./Icon";
-import { Obj } from "./Obj";
+import { Sign } from "./Sign";
 import { ask, fail } from "./Overlays";
 
 function CopyLine({ text }: { text: string }) {
@@ -72,7 +72,7 @@ export function BuildPanel({ p, lib, job }: { p: Project; lib: Library; job?: Jo
   return (
     <section className="well group/build flex flex-col gap-4 p-5">
       <div className="flex items-center gap-5">
-        <Obj name="build" size={104} turnWith="section" className="-my-2 -ml-2 max-[900px]:hidden" />
+        <Sign name="build" size={48} className="mx-1 max-[900px]:hidden" />
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] font-semibold">Build it yourself</h2>
           <p className="mt-1 text-[13.5px] leading-[1.6] text-ink-2">

@@ -1,9 +1,9 @@
 import { ago, api, eta, Job, Library, OS_LABEL, rate } from "../api";
-import { isActive } from "../state";
+import { isActive, phaseLabel } from "../state";
 import { Icon } from "./Icon";
 import { useNow } from "./useNow";
 
-const DOING: Partial<Record<Job["phase"], string>> = { queued: "Waiting for", building: "Building", downloading: "Downloading", installing: "Installing", removing: "Removing" };
+const doing = (j: Job) => (j.phase === "queued" ? "Waiting for" : j.phase === "building" ? "Building" : phaseLabel(j));
 
 export function StatusBar({ lib, jobs, updates, openDownloads, openLibrary, openPalette, mac }: { lib: Library; jobs: Record<string, Job>; updates: number; openDownloads: () => void; openLibrary: () => void; openPalette: () => void; mac: boolean }) {
   useNow(30_000);
@@ -39,7 +39,7 @@ export function StatusBar({ lib, jobs, updates, openDownloads, openLibrary, open
       {job && (
         <button className="live min-w-0" onClick={openDownloads} title="Open Downloads">
           <span className="truncate">
-            {DOING[job.phase]} {job.title}
+            {doing(job)} {job.title}
           </span>
           <span className={`bar !h-[3px] w-24 ${pct === null ? "indet" : ""}`}>
             <i style={pct === null ? undefined : { transform: `scaleX(${pct})` }} />

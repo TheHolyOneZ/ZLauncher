@@ -164,6 +164,9 @@ pub struct JobView {
     pub needs_auth: bool,
     pub missing: Vec<zl_build::Missing>,
     pub built_from: Option<String>,
+    pub url: Option<String>,
+    pub version: Option<String>,
+    pub updating: bool,
 }
 
 pub(crate) struct Job {
@@ -199,10 +202,23 @@ impl Job {
                 needs_auth: false,
                 missing: Vec::new(),
                 built_from: None,
+                url: None,
+                version: None,
+                updating: false,
             },
             stop: zl_download::Stop::new(),
             cancel: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    fn of(mut self, artifact: &Artifact, have: Option<&str>) -> Self {
+        self.view.url = Some(artifact.url.clone());
+        self.view.version = artifact.version.clone();
+        self.view.updating = match (artifact.version.as_deref(), have) {
+            (Some(new), Some(have)) => cmp_versions(new, have).is_gt(),
+            _ => false,
+        };
+        self
     }
 }
 
@@ -488,6 +504,13 @@ impl App {
         }
     }
 
+    fn installed_version(&self, id: &str) -> Option<String> {
+        match self.store.install(id).ok().flatten() {
+            Some(i) if zl_install::is_present(&i.method, &i.handle) => i.version,
+            _ => self.external.lock().unwrap().get(id).and_then(|e| e.version.clone()),
+        }
+    }
+
     pub fn jobs(&self) -> Vec<JobView> {
         self.jobs
             .lock()
@@ -652,6 +675,7 @@ pub fn start_install(
     }
     .cloned()
     .ok_or("There is no file for this system.")?;
+    let have = state.installed_version(&project_id);
 
     {
         let mut jobs = state.jobs.lock().unwrap();
@@ -667,7 +691,8 @@ pub fn start_install(
                 &artifact.filename,
                 Phase::Queued,
                 artifact.size,
-            ),
+            )
+            .of(&artifact, have.as_deref()),
         );
     }
 
@@ -728,7 +753,8 @@ pub fn start_download(
                 &artifact.filename,
                 Phase::Queued,
                 artifact.size,
-            ),
+            )
+            .of(&artifact, None),
         );
     }
 
@@ -913,7 +939,8 @@ pub(crate) async fn install_self(
             &artifact.filename,
             Phase::Installing,
             artifact.size,
-        );
+        )
+        .of(&artifact, Some(env!("CARGO_PKG_VERSION")));
         let cancel = job.cancel.clone();
         jobs.insert(SELF_ID.to_string(), job);
         cancel
@@ -1094,6 +1121,7 @@ pub fn start_uninstall(app: AppHandle, state: Shared, project_id: String) -> Res
         match result {
             Ok(()) => {
                 let _ = state.store.remove_install(&project_id);
+                state.external.lock().unwrap().remove(&project_id);
                 state.update_job(&app, &project_id, |j| {
                     j.phase = Phase::Done;
                     j.step = Some("Removed".into());
@@ -1148,6 +1176,19 @@ mod tests {
         assert!(mirrors(&p, &setup(site, None)).is_empty(), "no checksum, nothing to prove a mix of sources");
         assert!(mirrors(&p, &setup(&m[0], Some("ab"))).is_empty(), "already on GitHub");
         assert!(mirrors(&zcashflow(serde_json::json!([])), &setup(site, Some("ab"))).is_empty(), "no repository");
+    }
+
+    #[test]
+    fn a_job_is_an_update_only_when_something_older_is_installed() {
+        let job = |have: Option<&str>| {
+            let a = setup("https://zsync.eu/zcashflow/releases/ZCashflow_1.8.0_windows_x64-setup.exe", None);
+            Job::new("zcashflow", "install", "ZCashflow", &a.filename, Phase::Queued, None).of(&a, have).view
+        };
+        assert!(job(Some("1.7.2")).updating);
+        assert!(!job(Some("1.8.0")).updating, "installing the same version again");
+        assert!(!job(Some("1.9.0")).updating, "going back to an older version");
+        assert!(!job(None).updating);
+        assert_eq!(job(None).version.as_deref(), Some("1.8.0"));
     }
 
     fn view(present: bool, external: Option<&str>) -> InstalledView {

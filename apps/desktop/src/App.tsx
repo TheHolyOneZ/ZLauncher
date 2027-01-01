@@ -23,7 +23,7 @@ import { updateAll } from "./components/projectMenu";
 import { Command, Palette } from "./components/Palette";
 import { StatusBar } from "./components/StatusBar";
 import { Mark } from "./components/Mark";
-import { ObjStill } from "./components/Obj";
+import { Sign } from "./components/Sign";
 
 const Stage = lazy(() => import("./components/stage/Stage"));
 
@@ -73,8 +73,8 @@ function parked(away: boolean): { className: string; "aria-hidden"?: boolean } {
 const NO_FILTERS: Filters = { q: "", os: "all", cat: null, retired: false, fav: false };
 
 export default function App() {
-  const { library, error: libraryError } = useLibrary();
-  const { jobs, history, clear } = useJobs();
+  const { library, error: libraryError, reload } = useLibrary();
+  const { jobs, history, clear } = useJobs(reload);
   const [openId, setOpenIdNow] = useState<string | null>(null);
   const [tab, setTabNow] = useState<Tab>("browse");
   const [navigating, startNav] = useTransition();
@@ -504,7 +504,7 @@ export default function App() {
 
         <main
           ref={main}
-          className="scroll relative flex-1 [scrollbar-gutter:stable]"
+          className="scroll relative flex-1 overflow-x-hidden [scrollbar-gutter:stable]"
           onScroll={(e) => {
             if (browseView) browseScroll.current = e.currentTarget.scrollTop;
           }}
@@ -514,8 +514,8 @@ export default function App() {
             <div className="relative grid h-full place-items-center">
               {library.catalogueError ? (
                 <div className="page flex max-w-[46ch] flex-col items-center text-center">
-                  <ObjStill name="search" size={210} />
-                  <h1 className="display text-[24px]">The tool list didn't load</h1>
+                  <Sign name="search" size={88} />
+                  <h1 className="display mt-6 text-[24px]">The tool list didn't load</h1>
                   <p className="mt-2 text-ink-2">ZLauncher couldn't reach zsync.eu. Check your connection, then try again.</p>
                   <p className="selectable mt-2 font-mono text-[12px] text-ink-3">{library.catalogueError}</p>
                   <button className="btn go mt-5" onClick={() => api.refresh(true)}>

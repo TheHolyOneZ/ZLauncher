@@ -2,23 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { api, bytes, eta, Job, rate } from "../api";
 import { Progress } from "../components/Action";
 import { Icon } from "../components/Icon";
-import { Obj } from "../components/Obj";
+import { Sign } from "../components/Sign";
 import { StageSlot } from "../components/stage/StageSlot";
 import { SpeedGraph } from "../components/SpeedGraph";
-import { isActive, SpeedHistory } from "../state";
+import { canStop, isActive, outcome, phaseLabel, retry, SpeedHistory } from "../state";
 import { fail, menu, MenuItem } from "../components/Overlays";
 import { copy } from "../components/projectMenu";
-
-const PHASE: Record<Job["phase"], string> = {
-  queued: "Waiting",
-  building: "Building from source",
-  downloading: "Downloading",
-  installing: "Installing",
-  removing: "Removing",
-  done: "Done",
-  failed: "Failed",
-  cancelled: "Stopped",
-};
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -49,17 +38,17 @@ function Current({ j, history, open }: { j: Job; history?: SpeedHistory; open: (
   const part = known ? Math.min(1, j.done / j.total!) : 0;
   const left = downloading ? eta(j.done, j.total, j.speed, false) : null;
   return (
-    <section className="card relative grid overflow-hidden !bg-transparent md:grid-cols-[minmax(0,1fr)_minmax(240px,34%)]" aria-label={`${PHASE[j.phase]} ${j.title}`}>
+    <section className="card relative grid overflow-hidden !bg-transparent md:grid-cols-[minmax(0,1fr)_minmax(240px,34%)]" aria-label={`${phaseLabel(j)} ${j.title}`}>
       <div className="relative z-10 flex min-w-0 flex-col bg-card p-6 md:border-r md:border-line">
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium text-accent">{PHASE[j.phase]}</div>
+            <div className="text-[13px] font-medium text-accent">{phaseLabel(j)}</div>
             <button className="wide mt-0.5 block max-w-full truncate text-left text-[25px] leading-tight font-semibold tracking-[-.02em] hover:text-accent" onClick={() => open(j.projectId)}>
               {j.title}
             </button>
             <div className="mt-1 truncate font-mono text-[11.5px] text-ink-3">{j.filename}</div>
           </div>
-          {(downloading || j.phase === "building") && (
+          {canStop(j) && (
             <button className="btn sm shrink-0" onClick={() => void api.cancel(j.projectId)}>
               <Icon name="stop" /> Stop
             </button>
@@ -115,7 +104,7 @@ function Running({ j, history }: { j: Job; history?: SpeedHistory }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="shrink-0 font-semibold">{j.title}</span>
-          <span className="truncate text-[12.5px] text-ink-3">{j.step ?? PHASE[j.phase]}</span>
+          <span className="truncate text-[12.5px] text-ink-3">{j.step ?? phaseLabel(j)}</span>
         </div>
         <div className={`bar mt-2 ${known ? "" : "indet"}`}>
           <i style={known ? { transform: `scaleX(${Math.min(1, j.done / j.total!)})` } : undefined} />
@@ -132,7 +121,7 @@ function Running({ j, history }: { j: Job; history?: SpeedHistory }) {
           </div>
         </>
       )}
-      {(j.phase === "downloading" || j.phase === "building" || j.phase === "queued") && (
+      {canStop(j) && (
         <button className="btn sm icon quiet" title="Stop" aria-label={`Stop ${j.title}`} onClick={() => void api.cancel(j.projectId)}>
           <Icon name="x" />
         </button>
@@ -144,7 +133,9 @@ function Running({ j, history }: { j: Job; history?: SpeedHistory }) {
 function Finished({ j, clear, open }: { j: Job; clear: () => void; open: (id: string) => void }) {
   const [log, setLog] = useState(false);
   const failed = j.phase === "failed";
+  const again = () => void retry(j).catch(fail);
   const items: MenuItem[] = [
+    ...(j.phase === "done" ? [] : [{ label: failed ? "Try again" : "Resume", icon: "refresh", run: again }]),
     { label: "Show tool", icon: "info", run: () => open(j.projectId) },
     ...(j.savedTo ? [{ label: "Show in folder", icon: "folder", run: () => api.reveal(j.savedTo!).catch(fail) }, { label: "Copy file path", icon: "copy", run: () => copy(j.savedTo!) }] : []),
     ...(j.log.length ? [{ label: "Copy details", icon: "list", run: () => copy(j.log.join("\n")) }] : []),
@@ -158,9 +149,14 @@ function Finished({ j, clear, open }: { j: Job; clear: () => void; open: (id: st
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{j.title}</div>
           <div className="truncate text-[12.5px] text-ink-3">
-            {failed ? j.error : j.savedTo ? `Saved to ${j.savedTo}` : j.phase === "done" ? (j.step ?? "Installed") : "Stopped. Starting again resumes it."}
+            {failed ? j.error : j.savedTo ? `Saved to ${j.savedTo}` : j.phase === "done" ? outcome(j) : "Stopped. It continues where it left off."}
           </div>
         </div>
+        {j.phase !== "done" && (
+          <button className="btn sm" onClick={again}>
+            <Icon name="refresh" /> {failed ? "Try again" : "Resume"}
+          </button>
+        )}
         {j.savedTo && (
           <button className="btn sm" onClick={() => api.reveal(j.savedTo!).catch(fail)}>
             <Icon name="folder" /> Show
@@ -204,8 +200,8 @@ export function Downloads({
   if (list.length === 0) {
     return (
       <div className="page flex min-h-full flex-col items-center justify-center px-8 pb-16 text-center">
-        <Obj name="download" size={256} intro />
-        <h1 className="display mt-1 text-[28px]">Nothing is downloading</h1>
+        <Sign name="download" size={96} />
+        <h1 className="display mt-7 text-[28px]">Nothing is downloading</h1>
         <p className="mt-2 max-w-[46ch] text-[15px] text-ink-2">Installs, updates and builds run here, with their speed and their log.</p>
         <button className="btn lg mt-6" onClick={discover}>
           Look through the tools

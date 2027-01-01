@@ -1,22 +1,24 @@
-import { Fragment, useLayoutEffect, useMemo, useRef } from "react";
+import { CSSProperties, Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canPlayVideo, Project } from "../api";
-import { categoryObj, Obj } from "./Obj";
+import { categorySign, Sign } from "./Sign";
 import { Picture } from "./Picture";
 import { hideVideo, showVideo } from "./videoPool";
 
-function pose(id: string): number {
+const CUTS = [38, 47, 56, 65];
+
+function cut(id: string): string {
   let h = 7;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return 1 + ((h ^ (h >>> 7)) % 19);
+  return `${CUTS[(h ^ (h >>> 7)) % CUTS.length]}%`;
 }
 
-export function Plate({ p, turnWith }: { p: Project; turnWith?: string }) {
+export function Plate({ p }: { p: Project }) {
   const parts = useMemo(() => p.title.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[-\s])/), [p.title]);
   const longest = Math.max(...parts.map((w) => w.length));
   const size = longest > 11 || p.title.length > 20 ? "l" : longest > 6 || p.title.length > 13 ? "m" : "s";
   return (
-    <div className="plate">
-      <Obj name={categoryObj(p.category)} rest={pose(p.id)} turnWith={turnWith} className="plate-obj" />
+    <div className="plate" style={{ "--cut": cut(p.id) } as CSSProperties}>
+      <Sign name={categorySign(p.category)} className="plate-sign" />
       <span className={`plate-name ${size}`}>
         {parts.map((w, i) => (
           <Fragment key={i}>
@@ -29,9 +31,10 @@ export function Plate({ p, turnWith }: { p: Project; turnWith?: string }) {
   );
 }
 
-export function Media({ p, playing = false, className = "", turnWith }: { p: Project; playing?: boolean; className?: string; turnWith?: string }) {
+export function Media({ p, playing = false, className = "" }: { p: Project; playing?: boolean; className?: string }) {
   const v = p.video;
   const box = useRef<HTMLDivElement>(null);
+  const [missing, setMissing] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -42,7 +45,7 @@ export function Media({ p, playing = false, className = "", turnWith }: { p: Pro
 
   return (
     <div ref={box} className={`media relative overflow-hidden bg-bg-2 ${className}`}>
-      {v?.poster ? <Picture src={v.poster} /> : <Plate p={p} turnWith={turnWith} />}
+      {v?.poster && missing !== v.poster ? <Picture src={v.poster} onMissing={() => setMissing(v.poster)} /> : <Plate p={p} />}
     </div>
   );
 }

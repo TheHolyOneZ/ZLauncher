@@ -11,7 +11,7 @@ import { hideVideo } from "../components/videoPool";
 import { untilPainted } from "../perf";
 import { menu } from "../components/Overlays";
 import { projectMenu } from "../components/projectMenu";
-import { categoryObj, Obj, ObjName } from "../components/Obj";
+import { categorySign, Sign, SignName } from "../components/Sign";
 import { leaveFrom, returnTo } from "../components/morph";
 
 export type OsFilter = "all" | "here" | Os;
@@ -130,7 +130,7 @@ const Card = memo(function Card({ p, lib, job, hover, onOpen, fav, onFav, view }
   if (view === "list") {
     return (
       <div {...shared} data-item className="line-row group outline-none">
-        <Media p={p} className="aspect-video rounded-xs" turnWith=".line-row" />
+        <Media p={p} className="aspect-video rounded-xs" />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[14px] font-semibold">{p.title}</h3>
@@ -163,7 +163,7 @@ const Card = memo(function Card({ p, lib, job, hover, onOpen, fav, onFav, view }
         setOver(false);
       }}
     >
-      <Media p={p} playing={hover && over} className="aspect-[16/9]" turnWith=".tool" />
+      <Media p={p} playing={hover && over} className="aspect-[16/9]" />
       <div className="flex flex-1 flex-col px-4 pt-3 pb-3.5">
         <div className="flex h-[22px] items-center gap-2">
           <h3 className="truncate text-[15.5px] font-semibold">{p.title}</h3>
@@ -198,11 +198,11 @@ function SkeletonCard() {
   );
 }
 
-function Empty({ obj, title, children }: { obj?: ObjName; title: string; children: ReactNode }) {
+function Empty({ sign, title, children }: { sign?: SignName; title: string; children: ReactNode }) {
   return (
     <div className="page flex flex-col items-center py-10 text-center">
-      {obj && <Obj name={obj} size={190} intro />}
-      <h2 className="mt-1 text-[18px] font-semibold">{title}</h2>
+      {sign && <Sign name={sign} size={80} />}
+      <h2 className="mt-5 text-[18px] font-semibold">{title}</h2>
       <div className="mt-1 flex max-w-[44ch] flex-col items-center gap-4 text-ink-2">{children}</div>
     </div>
   );
@@ -379,9 +379,11 @@ export function Browse({
         <div className="shelf relative mt-2 max-[1080px]:!hidden" role="group" aria-label="Categories">
           {categories.slice(0, 7).map(([c, n]) => (
             <button key={c} aria-pressed={false} onClick={() => set({ cat: c, fav: false })}>
-              <Obj name={categoryObj(c)} size={104} turnWith="button" />
-              <span className="text-[13px] font-medium">{c}</span>
-              <span className="count">{n}</span>
+              <span className="flex items-start justify-between">
+                <Sign name={categorySign(c)} size={36} />
+                <span className="count">{n}</span>
+              </span>
+              <span className="text-[13px] leading-[1.3] font-medium">{c}</span>
             </button>
           ))}
         </div>
@@ -389,7 +391,7 @@ export function Browse({
 
       {titled && (
         <header key={`${filters.fav}-${filters.cat ?? ""}`} className="relative flex items-center gap-5">
-          <Obj name={filters.fav ? "favorites" : filters.cat ? categoryObj(filters.cat) : "search"} size={124} intro className="-my-2 -ml-3" />
+          <Sign name={filters.fav ? "favorites" : filters.cat ? categorySign(filters.cat) : "search"} size={64} />
           <div className="min-w-0 flex-1">
             <h1 className="display truncate pb-0.5 text-[36px] leading-[1.1]">{heading}</h1>
             <p className="mt-1 text-[15px] text-ink-2">
@@ -447,7 +449,7 @@ export function Browse({
           <p>Press the star on any tool to keep it here.</p>
         </Empty>
       ) : shown.length === 0 && !updating ? (
-        <Empty obj={titled ? undefined : "search"} title="No tool matches that">
+        <Empty sign={titled ? undefined : "search"} title="No tool matches that">
           <p>Try fewer words, or look on every system.</p>
           <button className="btn" onClick={clear}>
             Clear search and filters

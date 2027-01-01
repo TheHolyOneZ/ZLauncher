@@ -1,6 +1,6 @@
 import React, { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api, TtzChat, TtzFile, TtzFileKind, TtzKind, TtzMessage, TtzPreview, TtzStaged, TtzState } from "../api";
-import { Obj } from "./Obj";
+import { Sign } from "./Sign";
 import profile from "../assets/theholyonez.jpg";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { FormatBar, formatKey, formatPaste } from "./ChatFormat";
@@ -616,7 +616,7 @@ function NewChat({ st, signing, signIn, created }: { st: TtzState | null; signin
     <div className="scroll min-h-0 flex-1 px-6">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-[640px] flex-col gap-5 py-8">
         <div>
-          <Obj name="chat" size={150} intro turnWith="section" className="-mt-4 mb-1 -ml-3" />
+          <Sign name="chat" size={64} className="mb-5" />
           <h3 className="display text-[34px] leading-[1.08]">A direct line to TheHolyOneZ</h3>
           <p className="mt-2 max-w-[58ch] text-[13.5px] text-ink-2">Bugs, ideas, requests, or just hi. It goes straight to TheHolyOneZ, the developer of every ZSync tool, encrypted on this computer so only he can read it.</p>
         </div>

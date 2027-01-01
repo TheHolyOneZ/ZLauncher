@@ -9,7 +9,7 @@ import { WhatsNew } from "../components/WhatsNew";
 import { About, Facts, sentences } from "../components/About";
 import { Star } from "./Browse";
 import { Media, Plate } from "../components/Media";
-import { categoryObj, Obj } from "../components/Obj";
+import { categorySign, Sign } from "../components/Sign";
 import { Picture } from "../components/Picture";
 import { arriveAt, leaveFrom } from "../components/morph";
 import { OsIcon } from "../components/OsIcon";
@@ -66,7 +66,7 @@ function Player({ p }: { p: Project }) {
   if (!v) {
     return (
       <div className="aspect-video">
-        <Plate p={p} turnWith=".aspect-video" />
+        <Plate p={p} />
       </div>
     );
   }
@@ -114,7 +114,7 @@ function Related({ p, lib, open }: { p: Project; lib: Library; open: (id: string
               open(o.id);
             }}
           >
-            <Media p={o} className="aspect-video w-full" turnWith=".tool" />
+            <Media p={o} className="aspect-video w-full" />
             <span className="block px-3.5 pt-2.5 pb-3">
               <span className="block truncate text-[14px] font-semibold">{o.title}</span>
               <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.45] text-ink-3">{summary(o)}</span>
@@ -209,8 +209,8 @@ export function ProjectPage({
 
           <div ref={info} className="flex min-w-0 flex-col items-start">
             {p.category && (
-              <button className="group/cat -my-2 -ml-2.5 flex items-center gap-1 rounded-ctl pr-3 text-[13px] text-ink-2 hover:text-ink" onClick={() => pickCategory(p.category)} title={`Show ${p.category}`}>
-                <Obj name={categoryObj(p.category)} size={54} turnWith="button" />
+              <button className="-ml-2 mb-1.5 flex h-8 items-center gap-2.5 rounded-ctl pr-3 pl-2 text-[13px] text-ink-2 hover:text-ink" onClick={() => pickCategory(p.category)} title={`Show ${p.category}`}>
+                <Sign name={categorySign(p.category)} size={20} />
                 {p.category}
               </button>
             )}

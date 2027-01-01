@@ -106,6 +106,9 @@ export interface Job {
   needsAuth: boolean;
   missing: Missing[];
   builtFrom: string | null;
+  url: string | null;
+  version: string | null;
+  updating: boolean;
 }
 
 export interface Settings {

@@ -4,29 +4,25 @@ import { AdminStatus, api, ago, AssistantProvider, bytes, canPlayVideo, DeviceCo
 import { Segmented, Select, Toggle } from "../components/Controls";
 import { Icon } from "../components/Icon";
 import { ask, fail } from "../components/Overlays";
-import { Obj, ObjName } from "../components/Obj";
 
 const SECTIONS = [
-  { id: "appearance", label: "Appearance" },
-  { id: "sidebar", label: "Sidebar" },
-  { id: "installing", label: "Installing" },
-  { id: "updates", label: "Updates" },
-  { id: "assistant", label: "AI assistant" },
-  { id: "ttz", label: "Talk to TheZ" },
-  { id: "github", label: "GitHub" },
-  { id: "storage", label: "Storage" },
+  { id: "appearance", label: "Appearance", icon: "sun" },
+  { id: "sidebar", label: "Sidebar", icon: "panel" },
+  { id: "installing", label: "Installing", icon: "download" },
+  { id: "updates", label: "Updates", icon: "refresh" },
+  { id: "assistant", label: "AI assistant", icon: "spark" },
+  { id: "ttz", label: "Talk to TheZ", icon: "chat" },
+  { id: "github", label: "GitHub", icon: "branch" },
+  { id: "storage", label: "Storage", icon: "disk" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-function Section({ id, title, note, obj, children }: { id: SectionId; title: string; note: string; obj?: ObjName; children: ReactNode }) {
+function Section({ id, title, note, children }: { id: SectionId; title: string; note: string; children: ReactNode }) {
   return (
     <section id={`set-${id}`} data-section={id} className="flex scroll-mt-6 flex-col gap-3">
-      <div className="flex items-end gap-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-semibold">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-ink-3">{note}</p>
-        </div>
-        {obj && <Obj name={obj} size={76} turnWith="section" className="-my-3" />}
+      <div>
+        <h2 className="text-[17px] font-semibold">{title}</h2>
+        <p className="mt-0.5 text-[13px] text-ink-3">{note}</p>
       </div>
       <div className="card divide-y divide-line overflow-visible">{children}</div>
     </section>
@@ -79,6 +75,7 @@ function SectionNav({ root }: { root: React.RefObject<HTMLElement | null> }) {
     <nav aria-label="Settings sections" className="sticky top-6 flex flex-col gap-px max-lg:hidden">
       {SECTIONS.map((s) => (
         <button key={s.id} className="nav-item !h-[31px]" aria-current={at === s.id} onClick={() => go(s.id)}>
+          <Icon name={s.icon} />
           {s.label}
         </button>
       ))}
@@ -338,7 +335,7 @@ function AssistantProviderSettings({ settings, save }: { settings: Settings; sav
     finally { setBusy(false); }
   };
   const needsKey = provider !== "ollama";
-  return <Section id="assistant" obj="assistant" title="AI assistant" note="Which model answers, and where it runs.">
+  return <Section id="assistant" title="AI assistant" note="Which model answers, and where it runs.">
     <Row title="Assistant in the sidebar" note="Show or hide the assistant entry without changing its provider settings.">
       <Toggle on={settings.assistantEnabled} onChange={(v) => save({ ...settings, assistantEnabled: v })} label="Assistant in the sidebar" />
     </Row>
@@ -406,7 +403,7 @@ function TalkToZSettings({ settings, save }: { settings: Settings; save: (s: Set
 
   const account = st?.account;
   return (
-    <Section id="ttz" obj="chat" title="Talk to TheZ" note="Your chats with the developer, encrypted end to end.">
+    <Section id="ttz" title="Talk to TheZ" note="Your chats with the developer, encrypted end to end.">
       <Row title="Account" note={account ? `Signed in as ${account.username}. Chats you start as yourself are linked to it, so they show up on the website too.` : "Optional. Shows the chats of your TalkToZ account and lets you write as yourself. Anonymous chats need no account."}>
         {account
           ? <button className="btn" onClick={signOut}>Sign out</button>
@@ -456,12 +453,9 @@ export function SettingsPage({
 
   return (
     <div ref={root} className="page relative mx-auto grid max-w-[1080px] items-start gap-x-12 px-8 pt-6 pb-24 lg:grid-cols-[168px_minmax(0,1fr)]">
-      <header className="mb-8 flex items-center gap-6 lg:col-span-2">
-        <div className="min-w-0 flex-1">
-          <h1 className="display text-[40px] leading-[1.1]">Settings</h1>
-          <p className="mt-2 text-[15px] text-ink-2">Changes apply right away.</p>
-        </div>
-        <Obj name="settings" size={150} intro turnWith="header" className="-my-4 max-[860px]:hidden" />
+      <header className="mb-8 lg:col-span-2">
+        <h1 className="display text-[40px] leading-[1.1]">Settings</h1>
+        <p className="mt-2 text-[15px] text-ink-2">Changes apply right away.</p>
       </header>
 
       <SectionNav root={root} />
@@ -486,7 +480,7 @@ export function SettingsPage({
             ))}
           </div>
         </div>
-        <Row title="Effects" note="The live 3D scene, objects that turn towards the pointer and animated transitions. Calm keeps the look and stops the motion. Off is the plain launcher. Your system's reduce-motion setting turns Full into Calm.">
+        <Row title="Effects" note="The live 3D Z, small movements under the pointer and animated transitions. Calm keeps the look and stops the motion. Off is the plain launcher. Your system's reduce-motion setting turns Full into Calm.">
           <Segmented
             value={settings.effects ?? "full"}
             onChange={(v) => set("effects", v)}

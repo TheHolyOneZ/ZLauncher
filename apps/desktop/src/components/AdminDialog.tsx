@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Toggle } from "./Controls";
 import { Icon } from "./Icon";
-import { Obj } from "./Obj";
+import { Sign } from "./Sign";
 
 export function AdminDialog({
   askOnStart,
@@ -53,14 +53,14 @@ export function AdminDialog({
     <div className="scrim fixed inset-0 z-[91] grid place-items-center p-6" onMouseDown={(e) => e.target === e.currentTarget && done(false)}>
       <div role="dialog" aria-modal="true" aria-labelledby="admin-title" className="dialog w-full max-w-[540px] overflow-hidden">
         <div className="p-7 pb-6">
-          <div className="flex items-center gap-4">
+          <div className="flex items-start gap-6">
             <div className="min-w-0 flex-1">
               <h2 id="admin-title" className="wide text-[23px] leading-[1.2] font-semibold tracking-[-.02em]">
                 Allow installs for this session?
               </h2>
               <p className="mt-2 text-[14px] leading-[1.6] text-ink-2">Your Linux installs apps through its package manager, and that needs administrator rights. Enter your password once and the launcher won't ask again until you close it.</p>
             </div>
-            <Obj name="security" size={148} intro className="-my-4 -mr-3" />
+            <Sign name="security" size={64} className="mt-1" />
           </div>
           <ul className="mt-5 flex flex-col gap-2 text-[13px] leading-[1.5] text-ink-2">
             {[

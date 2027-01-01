@@ -223,30 +223,55 @@ jobs:
           set -euo pipefail
           mkdir -p release
           find dist -type f -exec cp {} release/ \;
-          (cd release && sha256sum $(ls | grep -v '\.sig$') > SHA256SUMS)
+          (cd release && sha256sum $(ls | grep -v '\.sig$') > SHA256SUMS.txt)
           ls -lah release/
-          cat release/SHA256SUMS
+          cat release/SHA256SUMS.txt
 
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") > 0; next } /^\[[^]]*\]: / { next } on' CHANGELOG.md | sed '/./,$!d' > notes.md
+          if [ -z "$(tr -d '[:space:]' < notes.md)" ]; then
+            echo "::error::CHANGELOG.md has no section for ${version}."
+            exit 1
+          fi
+          {
+            echo
+            echo "### Which file"
+            echo
+            echo "- **Windows:** \`ZLauncher_${version}_x64-setup.exe\`, or the \`.msi\`"
+            echo "- **macOS:** \`ZLauncher_${version}_aarch64.dmg\` for Apple Silicon, \`ZLauncher_${version}_x64.dmg\` for Intel"
+            echo "- **Linux:** \`.deb\` for Debian and Ubuntu, \`.rpm\` for Fedora and openSUSE, \`.AppImage\` for everything else"
+          } >> notes.md
+          cat notes.md
 
-      - name: Create or update the draft release
+      - name: Create a fresh draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
           tag="v${version}"
-          state=$(gh release view "$tag" --json isDraft -q .isDraft 2>/dev/null || echo missing)
-          if [ "$state" = "false" ]; then
-            echo "::error::Release $tag is already published. Raise the version in tauri.conf.json and Cargo.toml first."
-            exit 1
-          fi
-          if [ "$state" = "missing" ]; then
-            awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") > 0; next } /^\[[^]]*\]: / { next } on' CHANGELOG.md > notes.md
-            if [ -z "$(tr -d '[:space:]' < notes.md)" ]; then
-              echo "::warning::CHANGELOG.md has no section for ${version}."
-              echo "Built from ${{ github.sha }}. Write the release notes here; they become the What's new text of the update." > notes.md
+          repo="repos/${GITHUB_REPOSITORY}"
+          gh api "$repo/releases" --paginate --jq ".[] | select(.tag_name == \"$tag\") | [.id, .draft, .html_url] | @tsv" > existing.tsv
+          while IFS=$'\t' read -r id draft url; do
+            if [ "$draft" = "true" ]; then
+              echo "Deleting the older draft $id"
+              gh api -X DELETE "$repo/releases/$id"
+            else
+              echo "::warning::$tag is already published at $url and stays as it is. Delete it before you publish the new draft."
             fi
-            gh release create "$tag" --draft --target "${{ github.sha }}" --title "ZLauncher ${version}" --notes-file notes.md
+          done < existing.tsv
+          if old=$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            if [ "$old" != "$GITHUB_SHA" ]; then
+              echo "Moving tag $tag from $old to $GITHUB_SHA"
+              gh api -X PATCH "$repo/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::Tag $tag could not be moved and still points to $old."
+            fi
           fi
-          gh release upload "$tag" release/* --clobber
-          echo "Draft release $tag is ready: $(gh release view "$tag" --json url -q .url)"
+          id=$(gh api -X POST "$repo/releases" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -f name="ZLauncher ${version}" -F draft=true -F body=@notes.md --jq .id)
+          for file in release/*; do
+            echo "Uploading ${file##*/}"
+            gh api -X POST "https://uploads.github.com/$repo/releases/$id/assets?name=${file##*/}" -H "Content-Type: application/octet-stream" --input "$file" --jq .state
+          done
+          echo "Draft release $tag is ready: $(gh api "$repo/releases/$id" --jq .html_url)"

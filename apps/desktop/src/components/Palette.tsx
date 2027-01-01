@@ -2,7 +2,7 @@ import { KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } 
 import { api, installable, Job, Library, Project, summary } from "../api";
 import { isActive } from "../state";
 import { Icon } from "./Icon";
-import { categoryObj, Obj } from "./Obj";
+import { categorySign, Sign } from "./Sign";
 import { fail } from "./Overlays";
 
 export interface Command {
@@ -137,7 +137,7 @@ export function Palette({ lib, jobs, commands, open, close, mac }: { lib: Librar
         <div ref={list} id="palette-list" role="listbox" className="scroll min-h-0 flex-1 p-1.5">
           {rows.length === 0 && (
             <div className="flex items-center gap-5 px-4 py-6">
-              <Obj name="search" size={92} intro />
+              <Sign name="search" size={44} />
               <div>
                 <div className="font-semibold">Nothing called “{q}”</div>
                 <p className="mt-0.5 text-[13px] text-ink-3">Try part of the name, or what the tool should do.</p>
@@ -167,7 +167,7 @@ export function Palette({ lib, jobs, commands, open, close, mac }: { lib: Librar
                     </>
                   ) : (
                     <>
-                      <Obj name={categoryObj(r.tool.category)} size={38} />
+                      <Sign name={categorySign(r.tool.category)} size={24} className="mx-1.5" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className="text-[14px] font-semibold">{r.tool.title}</span>
